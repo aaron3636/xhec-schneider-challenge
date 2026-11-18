@@ -1,15 +1,21 @@
 """
-Streamlit front end.   1) python fetch_external.py   2) python run_backtest.py   3) streamlit run app.py
+Streamlit front end.   1) python fetch_external.py   2) python run_backtest.py   3) python margin.py
+                       4) streamlit run app.py
 """
+import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 import streamlit as st
 
 from data_prep import DRIVERS, EVENTS, FUTURES_LABELS, FUTURES_MAP, INPUTS, PRODUCERS_EU, TARGETS
+from evaluate import PERIODS, TEST_LABEL, TEST_MONTHS
 from features import HORIZONS, cost_index, feature_label, lead_lag
+from margin import GOAL_MARGIN, GROWTH, ML_MODEL, SERIES, compare, compare_yearly
+from margin import HORIZONS as M_HORIZONS
 
 OUT = Path(__file__).resolve().parent / "outputs"
 st.set_page_config(page_title="RM Price Model Lab", layout="wide")
@@ -53,6 +59,9 @@ def load():
     if not all((OUT / f"{n}.parquet").exists() for n in need):
         return None
     d = {n: pd.read_parquet(OUT / f"{n}.parquet") for n in need}
+    for n in ("test_summary", "selected_models", "test_windows"):
+        f = OUT / f"{n}.parquet"
+        d[n] = pd.read_parquet(f) if f.exists() else pd.DataFrame()
     for n, default in [("ridge", "Ridge"), ("gbm", "Gradient boosting (pooled)")]:
         parts = []
         for suffix, model in [("", default), ("_inputs", None)]:
@@ -64,6 +73,16 @@ def load():
                 parts.append(x)
         d[f"{n}_explain"] = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
     return d
+
+
+@st.cache_data
+def load_margin():
+    names = ["margin_lines", "margin_cost", "margin_realised", "margin_yearly", "margin_price", "margin_projection"]
+    if not all((OUT / f"{n}.parquet").exists() for n in names) or not (OUT / "margin_meta.json").exists():
+        return None
+    m = {n: pd.read_parquet(OUT / f"{n}.parquet") for n in names}
+    m["meta"] = json.loads((OUT / "margin_meta.json").read_text())
+    return m
 
 
 def layout(fig, title, ytitle, height=430):
@@ -91,8 +110,11 @@ target = st.sidebar.selectbox("Material", list(TARGETS), format_func=lambda k: T
 h = st.sidebar.radio("Horizon", HORIZONS, format_func=HZ.get, horizontal=True)
 kind = st.sidebar.radio("Target", list(KIND), format_func=KIND.get,
                         help="Quarter average = mean price of months t+h-2 … t+h. Closer to quarterly purchasing.")
-period = st.sidebar.radio("Evaluate on forecasts made", ["2015 onwards", "2021 onwards"],
-                          help="2021+ includes the 2021 surge, 2022 shock and 2025-26 copper rally only.")
+period = st.sidebar.radio("Evaluate on", list(PERIODS),
+                          help=f"Validation = forecasts for months from 2015 up to the test window; all model choices are "
+                               f"made here. Test = forecasts for the last {TEST_MONTHS} months of data (9 per material "
+                               f"and horizon): reported, never used for choosing.")
+is_test = PERIODS[period][0] == "test"
 st.sidebar.header("Charts")
 show = st.sidebar.multiselect("Models to draw (max 4)", avail, max_selections=4,
                               default=[m for m in ["Naive", "Ensemble + futures", "Chronos-2 + EU producers", "Futures (China curve)"] if m in avail])
@@ -102,14 +124,37 @@ st.title("Raw-material price forecasting: model lab")
 st.caption(f"{len(avail)} models, walk-forward backtest from Jan 2015, 6 materials, horizons 3/6/9 months. "
            "Skill > 0 means better than the naive forecast (price stays where it is).")
 
-t_lead, t_bt, t_fc, t_inp, t_drv, t_data, t_how = st.tabs(
+t_lead, t_bt, t_fc, t_inp, t_drv, t_data, t_mrg, t_how = st.tabs(
     ["1 · Leaderboard", "2 · Backtest detail", "3 · Forecast", "4 · Inputs & producers", "5 · Drivers", "6 · Data",
-     "How it works"])
+     "7 · Margin", "How it works"])
 
 sel = scores[(scores.period == period) & (scores.kind == kind)]
 
 # ================================================================= LEADERBOARD
 with t_lead:
+    selm, tsum, tw = d["selected_models"], d["test_summary"], d["test_windows"]
+    if not selm.empty:
+        st.subheader(f"Final models: chosen on validation, scored once on the test set")
+        win = ", ".join(f"{TARGETS[t]['label'].split(' (')[0]}: {s} →" for t, s in tw["test_start"].items()) if not tw.empty else ""
+        fm = selm[selm.kind == kind][["horizon", "Selected model", "Validation skill %", "Test skill %",
+                                      "Test MAPE %", "Test MAPE naive %", "Beats naive (materials)", "n"]]
+        st.dataframe(fm.style.format({"Validation skill %": "{:+.1f}", "Test skill %": "{:+.1f}", "Test MAPE %": "{:.1f}",
+                                      "Test MAPE naive %": "{:.1f}"}), hide_index=True, width="stretch")
+        st.caption(f"Rule (fixed in advance): per horizon, the model with the best average skill on Validation 2015+ "
+                   f"(models covering all 6 materials). Test = forecasts for each material's last {TEST_MONTHS} months "
+                   f"({win} last month), pooled over 6 materials = {int(fm['n'].iloc[0]) if len(fm) else 0} forecasts. "
+                   "The test covers ONE 9-month period, so treat it as a sanity check, not a precise ranking.")
+        with st.expander("Test set: all models (for information only, do not pick a model from this table)"):
+            ta = tsum[tsum.kind == kind].pivot_table(index="model", columns="horizon",
+                                                       values=["Skill %", "Beats naive (materials)"])
+            ta.columns = [f"{a} {b}m" for a, b in ta.columns]
+            ta = ta[[f"Skill % {hh}m" for hh in HORIZONS] + [f"Beats naive (materials) {hh}m" for hh in HORIZONS]]
+            st.dataframe(ta.sort_values(f"Skill % {h}m", ascending=False).style.format("{:+.1f}", subset=[
+                f"Skill % {hh}m" for hh in HORIZONS]).format("{:.0f}", subset=[
+                f"Beats naive (materials) {hh}m" for hh in HORIZONS]), width="stretch")
+            st.caption("Example of why: plain Ridge is the worst model over 11 years of validation but looks best "
+                       "on these 9 months. Choosing it here would be fitting to one short period.")
+
     st.subheader(f"Skill vs naive, {HZ[h]} ahead · {KIND[kind].lower()} · {period}")
     s = sel[(sel.horizon == h) & (sel.model != "Naive")]
     z = s.pivot(index="model", columns="target", values="Skill %").reindex(index=[m for m in avail if m != "Naive"],
@@ -163,8 +208,12 @@ with t_bt:
     st.caption("Direction: 50% = coin flip. Coverage 80%: share of outcomes inside the model's 10–90% range; "
                "ideal is 80%, far below = overconfident.")
 
-    b = bt[(bt.target == target) & (bt.horizon == h) & (bt.kind == kind) & (bt.origin >= period[:4])]
-    b = b.assign(when=[o + pd.DateOffset(months=h) for o in b.origin]).dropna(subset=["actual"])
+    first = "2024-01-01" if is_test else PERIODS[period][1]
+    b = bt[(bt.target == target) & (bt.horizon == h) & (bt.kind == kind) & (bt.origin >= first)]
+    if not is_test and "set" in b:
+        b = b[b.set == "validation"]
+    b = b.assign(when=b["target_month"] if "target_month" in b else
+                 [o + pd.DateOffset(months=h) for o in b.origin]).dropna(subset=["actual"])
     act = b[b.model == "Naive"].sort_values("when")
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=act.when, y=act.actual_price, name="Actual", line=STYLE["Actual"]))
@@ -172,8 +221,18 @@ with t_bt:
         g = b[b.model == m].sort_values("when")
         fig.add_trace(go.Scatter(x=g.when, y=g.pred_price, name=m, line=STYLE[m]))
     what = "average of quarter ending" if kind == "quarter" else "price in"
+    tw = d["test_windows"]
+    if not tw.empty and target in tw.index:
+        t0 = (pd.Timestamp(tw.loc[target, "test_start"]) - pd.DateOffset(days=15)).strftime("%Y-%m-%d")
+        t1 = (panel[target].last_valid_index() + pd.DateOffset(days=15)).strftime("%Y-%m-%d")
+        fig.add_vrect(x0=t0, x1=t1, fillcolor="rgba(137,135,129,0.18)", line_width=0)
+        fig.add_annotation(x=t0, y=1, yref="paper", text="test set", showarrow=False, xanchor="left",
+                           yanchor="bottom", font=dict(size=12, color="#898781"))
     st.plotly_chart(layout(fig, f"Forecasts made {h} months earlier vs actual ({what} that month)", unit),
                     width="stretch")
+    if is_test:
+        st.caption(f"Test view: forecasts from 2024 for context; only the grey window (last {TEST_MONTHS} months) "
+                   "is scored in the table above.")
 
 # ================================================================= FORECAST
 with t_fc:
@@ -355,6 +414,156 @@ with t_data:
         if b >= start:
             fig.add_vrect(x0=a, x1=b, fillcolor="rgba(137,135,129,0.15)", line_width=0)
     c2.plotly_chart(layout(fig, "", f"Index, {start[:7]} = 100 (grey = event periods)"), width="stretch")
+
+# ================================================================= MARGIN
+# Cost blocks of the unit cost chart, in fixed categorical order (validated palette, slots 1-6)
+COST_BLOCKS = {
+    "Steel (carbon, galvanised, stainless)": (["mat_steel_hdg_de", "mat_steel_cr_de", "mat_stainless_304"], "#2a78d6"),
+    "Copper & brass": (["mat_copper_eur"], "#eb6834"),
+    "Plastics & epoxy": (["mat_plastics_eu", "mat_epoxy"], "#1baf7a"),
+    "Packaging & other material": (["packaging", "mat_hicp_fr"], "#eda100"),
+    "Process & labour": (["process", "labour"], "#e87ba4"),
+    "Overhead (22.5 %)": (["overhead"], "#008300"),
+}
+H_COLOR = {3: "#2a78d6", 6: "#eb6834", 9: "#1baf7a"}  # one colour per horizon (palette slots 1-3)
+with t_mrg:
+    mg = load_margin()
+    if mg is None:
+        st.info("No margin results yet. Run `python margin.py` (after `run_backtest.py`).")
+    else:
+        mm, mres, myr, mcost = mg["meta"], mg["margin_realised"], mg["margin_yearly"], mg["margin_cost"]
+        st.subheader(f"Realised margin of the {mm['product']}")
+        st.caption(
+            f"Every month a unit is sold for delivery in 3, 6 or 9 months at the {mm['price_col'].split()[0]} list "
+            f"price of the {mm['price_year']} year (price benchmark). Realised margin = price − unit cost in the "
+            "delivery month, from the cost workbook. No forecast is used. The three horizons are separate scenarios.")
+        c1, c2 = st.columns([1.5, 1])
+        growth = c1.radio("Process, labour & packaging grow with", list(GROWTH), format_func=GROWTH.get)
+        as_pct = c2.radio("Show margin as", ["€ per unit", "% of price"], horizontal=True) == "% of price"
+
+        r = mres[mres.growth == growth]
+        col, ytitle = ("margin_pct", "% of price") if as_pct else ("margin", "€ per unit")
+        fig = go.Figure()
+        for hh in M_HORIZONS:
+            x = r[r.horizon == hh].sort_values("sold")
+            fig.add_trace(go.Scatter(
+                x=x.sold, y=x[col], name=f"Delivered after {hh} months", mode="lines",
+                line=dict(color=H_COLOR[hh], width=2), customdata=np.c_[x.delivery.dt.strftime("%Y-%m"), x.cost],
+                hovertemplate=("%{y:.1f} %" if as_pct else "€%{y:,.0f}") + " (delivery %{customdata[0]}, "
+                              "cost €%{customdata[1]:,.0f})<extra>%{fullData.name}</extra>"))
+        st.plotly_chart(layout(fig, "Realised margin per unit, by month of sale", ytitle, height=420), width="stretch")
+        st.caption("The step each January is the new yearly list price (the price benchmark gives one price per "
+                   f"year). Costs are known to {mm['series_end']['stainless_304']} (stainless), so the last sales "
+                   "shown are those delivered by then.")
+
+        st.markdown("**Average per year of sale**")
+        yt = myr[myr.growth == growth].pivot_table(index="year", columns="horizon",
+                                                   values=["price", "cost", "margin", "margin_pct", "min_margin_pct"])
+        yt = yt.reindex(columns=["price", "cost", "margin", "margin_pct", "min_margin_pct"], level=0)
+        names = {"price": "Price €", "cost": "Cost at delivery €", "margin": "Margin €", "margin_pct": "Margin %",
+                 "min_margin_pct": "Worst month %"}
+        yt.columns = [f"{names[a]} · {b}m" for a, b in yt.columns]
+        st.dataframe(yt.style.format("{:,.1f}", na_rep="–"), width="stretch")
+        with st.expander("Table: every sale (month × horizon)"):
+            st.dataframe(r.assign(sold=r.sold.dt.strftime("%Y-%m"), delivery=r.delivery.dt.strftime("%Y-%m"))
+                         [["sold", "horizon", "delivery", "price", "cost_at_sale", "cost", "cost_change", "margin",
+                           "margin_pct"]].style.format({c_: "{:,.1f}" for c_ in ["price", "cost_at_sale", "cost",
+                                                        "cost_change", "margin", "margin_pct"]}),
+                         hide_index=True, width="stretch")
+
+        # ------------------------------------------------------------- with the ML cost projections
+        st.divider()
+        st.subheader("With our ML cost projections and a goal margin")
+        st.caption("At the sale, the unit cost at delivery is projected with the model's forecast for each raw "
+                   "material (copper, carbon / galvanised / stainless steel, plastics; epoxy follows plastics; "
+                   "inflation-linked items use the latest 12-month rate). Price = projected cost ÷ (1 − goal margin). "
+                   "Improvement = margin with ML − status-quo margin (P50 price), for the same sales.")
+        g1, g2, g3 = st.columns([1.2, 1.4, 1])
+        goal = g1.slider("Goal margin (% of price)", 40, 85, int(round(GOAL_MARGIN * 100)), 1) / 100
+        pmodels = [m for m in MODELS if m in set(mg["margin_projection"].model) and m != "Naive"]
+        pmodel = g2.selectbox("ML model for the cost projection", pmodels,
+                              index=pmodels.index(ML_MODEL) if ML_MODEL in pmodels else 0,
+                              help=f"Default = {ML_MODEL}, fixed in advance (README recommendation).")
+        hh = g3.radio("Months between sale and delivery", list(M_HORIZONS), horizontal=True, key="ml_h")
+        cmp = compare(mres, mg["margin_projection"], goal=goal, model=pmodel)
+        cmp = cmp[cmp.growth == growth]
+        cy = compare_yearly(cmp)
+
+        k = st.columns(len(M_HORIZONS))
+        for i, hz in enumerate(M_HORIZONS):
+            a_ = cy[(cy.horizon == hz) & (cy.year == "All")].iloc[0]
+            k[i].metric(f"{hz} months: improvement per unit", f"€{a_.improvement:+,.0f}",
+                        f"{a_.margin_pct:.1f} % → {a_.margin_ml_pct:.1f} %", delta_color="off",
+                        help="Average over all sales; status-quo margin → margin with ML pricing.")
+
+        x = cmp[cmp.horizon == hh].sort_values("sold")
+        ml_color = STYLE.get(pmodel, {}).get("color", "#1baf7a")
+        ml_name = f"Priced on {pmodel} cost projection"
+        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08,
+                            subplot_titles=("Realised margin (% of price)", "Price asked (€ per unit)"))
+        for row, (sq_col, ml_col, fmt) in enumerate([("margin_pct", "margin_ml_pct", "%{y:.1f} %"),
+                                                     ("price", "price_ml", "€%{y:,.0f}")], start=1):
+            fig.add_trace(go.Scatter(x=x.sold, y=x[sq_col], name="Status quo (P50 benchmark price)", mode="lines",
+                                     line=dict(color="#2a78d6", width=2), hovertemplate=fmt, legendgroup="sq",
+                                     showlegend=row == 1), row=row, col=1)
+            fig.add_trace(go.Scatter(x=x.sold, y=x[ml_col], name=ml_name, mode="lines",
+                                     line=dict(color=ml_color, width=2), hovertemplate=fmt, legendgroup="ml",
+                                     showlegend=row == 1), row=row, col=1)
+        fig.add_hline(y=goal * 100, line=dict(color="#898781", width=1, dash="dash"), row=1, col=1,
+                      annotation_text=f"goal {goal:.0%}", annotation_position="bottom right")
+        fig = layout(fig, f"Margin and price by month of sale, delivery after {hh} months", "", height=640)
+        fig.update_yaxes(title_text="% of price", row=1, col=1)
+        fig.update_yaxes(title_text="€ per unit", row=2, col=1)
+        fig.update_layout(legend=dict(y=1.06))
+        st.plotly_chart(fig, width="stretch")
+        st.caption("Top: distance of the ML line from the goal = the forecast error; distance between the two lines = "
+                   "the improvement. Bottom: the price we would ask (projected cost ÷ (1 − goal)) vs the P50 benchmark "
+                   "price. The improvement comes mostly from the price following the cost instead of a fixed yearly "
+                   "list price: we would ask more in 2021–22 when costs jumped, and less than the benchmark in 2026 "
+                   "when it rose 40 %.")
+
+        st.markdown("**Improvement per year of sale** (€ per unit, and margin points)")
+        iy = cy.pivot_table(index="year", columns="horizon", values=["improvement", "improvement_pp", "gap_to_goal_pp"])
+        iy = iy.reindex(columns=["improvement", "improvement_pp", "gap_to_goal_pp"], level=0)
+        nm = {"improvement": "Improvement €", "improvement_pp": "Improvement pp", "gap_to_goal_pp": "ML vs goal pp"}
+        iy.columns = [f"{nm[a_]} · {b_}m" for a_, b_ in iy.columns]
+        st.dataframe(iy.style.format("{:+,.1f}", na_rep="–"), width="stretch")
+        with st.expander("Table: every sale, status quo vs ML pricing"):
+            st.dataframe(cmp.assign(sold=cmp.sold.dt.strftime("%Y-%m"), delivery=cmp.delivery.dt.strftime("%Y-%m"))
+                         [["sold", "horizon", "delivery", "cost_projected", "cost", "projection_error_pct", "price",
+                           "price_ml", "margin", "margin_ml", "improvement", "margin_pct", "margin_ml_pct"]]
+                         .style.format({c_: "{:,.1f}" for c_ in ["cost_projected", "cost", "projection_error_pct",
+                                        "price", "price_ml", "margin", "margin_ml", "improvement", "margin_pct",
+                                        "margin_ml_pct"]}), hide_index=True, width="stretch")
+
+        st.divider()
+        c = mcost[mcost.growth == growth]
+        fig = go.Figure()
+        for name, (cols, color) in COST_BLOCKS.items():
+            cols = [col_ for col_ in cols if col_ in c]
+            fig.add_trace(go.Scatter(x=c.index, y=c[cols].sum(axis=1), name=name, stackgroup="cost", mode="lines",
+                                     line=dict(color=color, width=0.5), fillcolor=color,
+                                     hovertemplate="€%{y:,.0f}"))
+        st.plotly_chart(layout(fig, f"Unit cost, rebuilt monthly (workbook method, base month {mm['base_month']} = "
+                                    f"€{mm['total']:,.2f})", "€ per unit", height=420), width="stretch")
+        with st.expander("Table: unit cost per month"):
+            st.dataframe(c.drop(columns="growth").rename_axis("month").style.format("{:,.1f}"), width="stretch")
+
+        with st.expander("Unit cost build-up (base month) and known data issues"):
+            ln = mg["margin_lines"].assign(series=lambda x: x.series.map(SERIES))
+            st.dataframe(ln[["part", "material", "mass_g", "qty", "mass_kg_total", "rate_eur_kg", "rate_class",
+                             "scrap", "base_eur", "series"]].sort_values("base_eur", ascending=False),
+                         hide_index=True, width="stretch")
+            st.markdown(
+                f"- Packaging: {mm['bom_mass_kg']:.1f} kg × €{mm['packaging_rate']:.2f}/kg = €{mm['packaging']:,.2f}; "
+                f"process €{mm['process']:.2f}; labour €{mm['labour']:.2f}; overhead {mm['overhead_rate']:.1%} of "
+                f"direct cost = €{mm['overhead']:,.2f}. **Total €{mm['total']:,.2f}** (workbook €{mm['bench_total']:,.2f}).\n"
+                "- **Used as is, known issues:** fasteners are 2,500 g × 200 pcs (500 kg, €648) and HV bolts "
+                "600 g × 18; packaging is charged on the resulting 715 kg (datasheet: 275 kg). With per-line totals "
+                "the unit cost would be about €1,190.\n"
+                "- Each rate is the price in the base month and moves with its series (rate × price_t / price_base). "
+                "Brass follows copper. Epoxy before 2018 is chained to EU plastics. Lines without a market price "
+                "(SF6, wood, paper, labels, seals) follow inflation.")
 
 # ================================================================= HOW IT WORKS
 with t_how:

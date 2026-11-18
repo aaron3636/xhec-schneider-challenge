@@ -7,16 +7,22 @@
 __pycache__/
 *.pyc
 
-# Data and results: never commit (licensed CRU/MEPS prices, Schneider-internal data,
-# downloaded raw files). Re-create with the fetch_*.py and run_backtest.py scripts.
-external/
+# Data and results
+# - Schneider / challenge data (CRU & LME prices, cost workbook, price benchmark, epoxy, BOM) lives OUTSIDE
+#   this folder, in the challenge's Data/ folder, and is never committed.
+# - outputs/ contains licensed CRU steel prices (panel, backtest): never commit. Re-create with run_backtest.py.
+# - Public data in external/ IS committed, except the large CFTC zip files (re-downloaded by fetch_external.py).
 outputs/
 v1_archive/outputs/
+external/raw/cot_*.zip
 *.parquet
-*.csv
 *.xlsx
 *.xls
+*.csv
 *.zip
+!external/**/*.csv
+!external/**/*.xls
+!external/**/*.xlsx
 
 # OS / editor
 .DS_Store
