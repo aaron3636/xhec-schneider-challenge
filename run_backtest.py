@@ -20,7 +20,7 @@ import pandas as pd
 
 import models
 from data_prep import TARGETS, build_panel
-from evaluate import score
+from evaluate import TEST_LABEL, assign_sets, score, select_on_validation, test_start, test_summary
 from features import HORIZONS, TARGET_TYPES, make_features, make_target, origin_ok
 
 HERE = Path(__file__).resolve().parent
@@ -102,17 +102,29 @@ def main():
     live = bt[[o == last[t] for t, o in zip(bt.target, bt.origin)]].copy()
     live["target_month"] = [o + pd.DateOffset(months=h) for o, h in zip(live.origin, live.horizon)]
 
-    scores = score(bt)
+    starts = test_start(panel, TARGETS)
+    scores = score(bt, starts)
+    test_sum = test_summary(bt, starts)
+    selected = select_on_validation(scores, test_sum)
+    bt = assign_sets(bt, starts)
     bt.to_parquet(OUT / "backtest.parquet")
     scores.to_parquet(OUT / "scores.parquet")
+    test_sum.to_parquet(OUT / "test_summary.parquet")
+    selected.to_parquet(OUT / "selected_models.parquet")
+    pd.Series({t: s.strftime("%Y-%m") for t, s in starts.items()}, name="test_start").to_frame() \
+        .to_parquet(OUT / "test_windows.parquet")
     live.to_parquet(OUT / "forecasts.parquet")
     panel.to_parquet(OUT / "panel.parquet")
 
     pd.set_option("display.width", 220, "display.max_columns", 30, "display.precision", 1)
-    s = scores[(scores.period == "2015 onwards")]
+    print("\nTest windows (target months):",
+          {t: f"{s:%Y-%m} -> {panel[t].last_valid_index():%Y-%m}" for t, s in starts.items()})
+    s = scores[scores.period == "Validation 2015+"]
     piv = s.pivot_table(index="model", columns=["kind", "horizon"], values="Skill %", aggfunc="mean")
-    print("\nAverage skill vs naive across materials (%), 2015 onwards:")
+    print("\nVALIDATION - average skill vs naive across materials (%), target months 2015 -> test start:")
     print(piv.sort_values(("month", 3), ascending=False).round(1))
+    print(f"\nFINAL MODELS chosen on validation, scored once on the {TEST_LABEL.lower()} (pooled, 6 materials):")
+    print(selected.round(1).to_string(index=False))
 
 
 if __name__ == "__main__":
