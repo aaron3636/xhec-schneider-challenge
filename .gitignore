@@ -1,0 +1,24 @@
+# Secrets
+.alphavantage_key
+.env
+
+# Python environment & caches
+.venv/
+__pycache__/
+*.pyc
+
+# Data and results: never commit (licensed CRU/MEPS prices, Schneider-internal data,
+# downloaded raw files). Re-create with the fetch_*.py and run_backtest.py scripts.
+external/
+outputs/
+v1_archive/outputs/
+*.parquet
+*.csv
+*.xlsx
+*.xls
+*.zip
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
