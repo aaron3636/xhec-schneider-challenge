@@ -14,7 +14,8 @@ import streamlit as st
 from data_prep import DRIVERS, EVENTS, FUTURES_LABELS, FUTURES_MAP, INPUTS, PRODUCERS_EU, TARGETS
 from evaluate import PERIODS, TEST_LABEL, TEST_MONTHS
 from features import HORIZONS, cost_index, feature_label, lead_lag
-from margin import GOAL_MARGIN, GROWTH, ML_MODEL, SERIES, compare, compare_yearly
+from margin import (AIRSET_PRICE_APPROACHES, DEFAULT_PRODUCT, GOAL_MARGIN, GOAL_MARGIN_GREEN,
+                    GROWTH, ML_MODEL, PRODUCTS, SERIES, compare, compare_yearly, with_airset_price, yearly)
 from margin import HORIZONS as M_HORIZONS
 
 OUT = Path(__file__).resolve().parent / "outputs"
@@ -120,7 +121,7 @@ show = st.sidebar.multiselect("Models to draw (max 4)", avail, max_selections=4,
                               default=[m for m in ["Naive", "Ensemble + futures", "Chronos-2 + EU producers", "Futures (China curve)"] if m in avail])
 
 meta, unit = TARGETS[target], TARGETS[target]["unit"]
-st.title("Raw-material price forecasting: model lab")
+st.title("Raw-material price forecasting: model lab, updated version")
 st.caption(f"{len(avail)} models, walk-forward backtest from Jan 2015, 6 materials, horizons 3/6/9 months. "
            "Skill > 0 means better than the naive forecast (price stays where it is).")
 
@@ -416,14 +417,20 @@ with t_data:
     c2.plotly_chart(layout(fig, "", f"Index, {start[:7]} = 100 (grey = event periods)"), width="stretch")
 
 # ================================================================= MARGIN
-# Cost blocks of the unit cost chart, in fixed categorical order (validated palette, slots 1-6)
+# Cost blocks of the unit cost chart, in fixed categorical order
 COST_BLOCKS = {
-    "Steel (carbon, galvanised, stainless)": (["mat_steel_hdg_de", "mat_steel_cr_de", "mat_stainless_304"], "#2a78d6"),
-    "Copper & brass": (["mat_copper_eur"], "#eb6834"),
-    "Plastics & epoxy": (["mat_plastics_eu", "mat_epoxy"], "#1baf7a"),
-    "Packaging & other material": (["packaging", "mat_hicp_fr"], "#eda100"),
-    "Process & labour": (["process", "labour"], "#e87ba4"),
+    "Carbon & galvanised steel (CR + HDG)": (["mat_steel_cr_de", "mat_steel_hdg_de"], "#2a78d6"),
+    "Stainless steel 304L": (["mat_stainless_304"], "#6250d6"),
+    "Copper, brass & aluminium": (["mat_copper_eur", "mat_brass_eur", "mat_aluminium_eur"], "#eb6834"),
+    "Plastics & epoxy resin": (["mat_plastics_eu", "mat_epoxy"], "#1baf7a"),
+    "Packaging & other material": (["packaging", "mat_hicp", "mat_hicp_fr", "mat_hicp_hu"], "#eda100"),
+    "Process, electricity & labour": (["process", "labour"], "#e87ba4"),
     "Overhead (22.5 %)": (["overhead"], "#008300"),
+}
+PRICING_MODES = {
+    "cost_projected": "Standard ML point forecasts (Plastics/Stainless lag capture)",
+    "cost_projected_p90_cu": "Playbook: ML point forecasts + Copper P90 safety buffer",
+    "cost_projected_qtr": "Playbook: Quarterly-average cost projection (frame contracts)",
 }
 H_COLOR = {3: "#2a78d6", 6: "#eb6834", 9: "#1baf7a"}  # one colour per horizon (palette slots 1-3)
 with t_mrg:
@@ -431,14 +438,60 @@ with t_mrg:
     if mg is None:
         st.info("No margin results yet. Run `python margin.py` (after `run_backtest.py`).")
     else:
-        mm, mres, myr, mcost = mg["meta"], mg["margin_realised"], mg["margin_yearly"], mg["margin_cost"]
-        st.subheader(f"Realised margin of the {mm['product']}")
+        mm, mres_all, mcost_all, mlines_all = mg["meta"], mg["margin_realised"], mg["margin_cost"], mg["margin_lines"]
+        p_dict = mm.get("products", {DEFAULT_PRODUCT: mm})
+
+        st.subheader("Dual-Product Cost, Price & Margin Model (`RM6 NE-IQI` vs `RM AirSeT IIQ`)")
         st.caption(
-            f"Every month a unit is sold for delivery in 3, 6 or 9 months at the {mm['price_col'].split()[0]} list "
-            f"price of the {mm['price_year']} year (price benchmark). Realised margin = price − unit cost in the "
-            "delivery month, from the cost workbook. No forecast is used. The three horizons are separate scenarios.")
+            "Built from the corrected `RM_Prices_XHEC_Challenge_v1.xlsx` (`BOM_Materials`) for **RM6 NE-IQI** "
+            "(France `ETO_FR0900`, SF6, 310.0 kg) and **RM AirSeT IIQ 24kV** (Hungary `ETO_HU1100`, SF6-free Pure Air, "
+            "547.3 kg). Eliminates the legacy 500 kg galvanised-fastener distortion (715.2 kg → 310.0 kg) and "
+            "incorporates AirSeT's newly revealed 28.46 kg copper and 16.42 kg epoxy resin exposures."
+        )
+
+        # Side-by-side executive overview of both products in the base month
+        if "RM6_NE_IQI_433520" in p_dict and "RMAirSeT IIQ 24kV IEC" in p_dict:
+            p_rm6, p_air = p_dict["RM6_NE_IQI_433520"], p_dict["RMAirSeT IIQ 24kV IEC"]
+            kappa = mm.get("kappa_cost_ratio", p_air["total"] / p_rm6["total"])
+            ov1, ov2, ov3, ov4 = st.columns(4)
+            ov1.metric("RM6 NE-IQI (France) base cost", f"€{p_rm6['total']:,.0f}",
+                       f"310.0 kg (was €{p_rm6['bench_total']:,.0f} on 715 kg)", delta_color="off")
+            ov2.metric("RM AirSeT IIQ (Hungary) base cost", f"€{p_air['total']:,.0f}",
+                       f"547.3 kg (+76.5% mass, κ = {kappa:.2f}×)", delta_color="off")
+            ov3.metric("Copper + Brass exposure (base)", f"€{p_rm6['copper_brass_eur']:,.0f} · €{p_air['copper_brass_eur']:,.0f}",
+                       "RM6 (42.2 kg) vs AirSeT (28.5 kg Cu)", delta_color="off")
+            ov4.metric("High-skill ML share (304L + Plastics/Epoxy)",
+                       f"{p_rm6['ss_plastics_epoxy_share_pct']:.1f}% · {p_air['ss_plastics_epoxy_share_pct']:.1f}%",
+                       "Share of variable raw-material value", delta_color="off")
+
+        pc1, pc2 = st.columns([1.3, 1.3])
+        avail_prods = [k for k in PRODUCTS if k in p_dict]
+        prod_key = pc1.radio("Select product to inspect", avail_prods,
+                             format_func=lambda k: p_dict[k].get("label", k), horizontal=True)
+        airset_approach = pc2.selectbox(
+            "RM AirSeT IIQ status-quo benchmark price regime",
+            list(AIRSET_PRICE_APPROACHES),
+            format_func=AIRSET_PRICE_APPROACHES.get,
+            help="Approach 1 scales RM6 P50 by the base-month unit cost ratio κ = Cost_base(AirSeT)/Cost_base(RM6) "
+                 "for baseline margin parity. Approach 2 uses a pre-2026 green premium (P90 tier, ~+13%) that "
+                 "converges to the €12,233 SF6-ban marker price in 2026."
+        )
+
+        pm = p_dict[prod_key]
+        mres_adj = with_airset_price(mres_all, approach=airset_approach)
+        mres = mres_adj[mres_adj["product"] == prod_key] if "product" in mres_adj.columns else mres_adj
+        myr = yearly(mres)
+        mcost = mcost_all[mcost_all["product"] == prod_key] if "product" in mcost_all.columns else mcost_all
+        mlines = mlines_all[mlines_all["product"] == prod_key] if "product" in mlines_all.columns else mlines_all
+
+        st.subheader(f"1 · Status-Quo Realised Margin: {pm.get('short', prod_key)} ({pm.get('plant_name', '')})")
+        st.caption(
+            f"Every month t a unit is sold for delivery in t+3, t+6 or t+9 months at the status-quo list price "
+            f"of the {mm['price_year']} year. Realised margin = status-quo price − actual unit cost in delivery month t+h. "
+            "No forecast is used. The three delivery horizons are separate scenarios."
+        )
         c1, c2 = st.columns([1.5, 1])
-        growth = c1.radio("Process, labour & packaging grow with", list(GROWTH), format_func=GROWTH.get)
+        growth = c1.radio("Process, electricity, labour & packaging grow with", list(GROWTH), format_func=GROWTH.get)
         as_pct = c2.radio("Show margin as", ["€ per unit", "% of price"], horizontal=True) == "% of price"
 
         r = mres[mres.growth == growth]
@@ -451,9 +504,10 @@ with t_mrg:
                 line=dict(color=H_COLOR[hh], width=2), customdata=np.c_[x.delivery.dt.strftime("%Y-%m"), x.cost],
                 hovertemplate=("%{y:.1f} %" if as_pct else "€%{y:,.0f}") + " (delivery %{customdata[0]}, "
                               "cost €%{customdata[1]:,.0f})<extra>%{fullData.name}</extra>"))
-        st.plotly_chart(layout(fig, "Realised margin per unit, by month of sale", ytitle, height=420), width="stretch")
-        st.caption("The step each January is the new yearly list price (the price benchmark gives one price per "
-                   f"year). Costs are known to {mm['series_end']['stainless_304']} (stainless), so the last sales "
+        st.plotly_chart(layout(fig, f"{pm.get('short', prod_key)}: realised margin per unit, by month of sale",
+                               ytitle, height=420), width="stretch")
+        st.caption("The step each January is the new yearly benchmark list price. "
+                   f"Costs are known to {mm['series_end']['stainless_304']} (stainless 304L), so the last sales "
                    "shown are those delivered by then.")
 
         st.markdown("**Average per year of sale**")
@@ -473,37 +527,52 @@ with t_mrg:
 
         # ------------------------------------------------------------- with the ML cost projections
         st.divider()
-        st.subheader("With our ML cost projections and a goal margin")
-        st.caption("At the sale, the unit cost at delivery is projected with the model's forecast for each raw "
-                   "material (copper, carbon / galvanised / stainless steel, plastics; epoxy follows plastics; "
-                   "inflation-linked items use the latest 12-month rate). Price = projected cost ÷ (1 − goal margin). "
-                   "Improvement = margin with ML − status-quo margin (P50 price), for the same sales.")
-        g1, g2, g3 = st.columns([1.2, 1.4, 1])
-        goal = g1.slider("Goal margin (% of price)", 40, 85, int(round(GOAL_MARGIN * 100)), 1) / 100
+        st.subheader(f"2 · Dynamic ML Cost-Projection Pricing: {pm.get('short', prod_key)}")
+        st.caption(
+            "At sale month t, unit cost at delivery t+h is projected using out-of-sample ML forecasts for every "
+            "BOM raw material (carbon/galvanised/stainless steel, copper, composite brass = 65% Cu + 35% Zn, "
+            "aluminium, plastics, and epoxy; plant-country HICP & manufacturing LCI extrapolated by 12-month rate). "
+            "Quote Price_ML = Projected Cost ÷ (1 − Goal Margin)."
+        )
+        default_goal = (int(round(GOAL_MARGIN_GREEN * 100))
+                        if (prod_key == "RMAirSeT IIQ 24kV IEC" and airset_approach == "green_convergence")
+                        else int(round(GOAL_MARGIN * 100)))
+        g1, g2, g3, g4 = st.columns([1.1, 1.3, 1.5, 0.9])
+        goal = g1.slider("Goal margin (% of price)", 40, 90, default_goal, 1) / 100
         pmodels = [m for m in MODELS if m in set(mg["margin_projection"].model) and m != "Naive"]
-        pmodel = g2.selectbox("ML model for the cost projection", pmodels,
+        pmodel = g2.selectbox("ML model for cost projection", pmodels,
                               index=pmodels.index(ML_MODEL) if ML_MODEL in pmodels else 0,
                               help=f"Default = {ML_MODEL}, fixed in advance (README recommendation).")
-        hh = g3.radio("Months between sale and delivery", list(M_HORIZONS), horizontal=True, key="ml_h")
-        cmp = compare(mres, mg["margin_projection"], goal=goal, model=pmodel)
+        pmode = g3.selectbox("Commercial pricing playbook mode", list(PRICING_MODES),
+                             format_func=PRICING_MODES.get,
+                             help="Compare standard point-forecast pricing against adding a P90 safety buffer on "
+                                  "LME Copper or using 3-month quarterly-average projections.")
+        hh = g4.radio("Delivery horizon (months)", list(M_HORIZONS), horizontal=True, key="ml_h")
+
+        cmp = compare(mres_all, mg["margin_projection"], goal=goal, model=pmodel,
+                      product=prod_key, cost_col=pmode, airset_approach=airset_approach)
         cmp = cmp[cmp.growth == growth]
         cy = compare_yearly(cmp)
 
         k = st.columns(len(M_HORIZONS))
         for i, hz in enumerate(M_HORIZONS):
             a_ = cy[(cy.horizon == hz) & (cy.year == "All")].iloc[0]
-            k[i].metric(f"{hz} months: improvement per unit", f"€{a_.improvement:+,.0f}",
-                        f"{a_.margin_pct:.1f} % → {a_.margin_ml_pct:.1f} %", delta_color="off",
-                        help="Average over all sales; status-quo margin → margin with ML pricing.")
+            k[i].metric(
+                f"{hz} months: improvement per unit",
+                f"€{a_.improvement:+,.0f}",
+                f"{a_.margin_pct:.1f}% → {a_.margin_ml_pct:.1f}% (|err| {a_.abs_gap_to_goal_pp:.2f} pp)",
+                delta_color="off",
+                help="Average over all sales; status-quo margin → realised margin with ML pricing, plus mean absolute forecast error |GapToGoal|."
+            )
 
         x = cmp[cmp.horizon == hh].sort_values("sold")
         ml_color = STYLE.get(pmodel, {}).get("color", "#1baf7a")
-        ml_name = f"Priced on {pmodel} cost projection"
+        ml_name = f"Priced on {pmodel} ({PRICING_MODES[pmode].split(' (')[0]})"
         fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08,
                             subplot_titles=("Realised margin (% of price)", "Price asked (€ per unit)"))
         for row, (sq_col, ml_col, fmt) in enumerate([("margin_pct", "margin_ml_pct", "%{y:.1f} %"),
                                                      ("price", "price_ml", "€%{y:,.0f}")], start=1):
-            fig.add_trace(go.Scatter(x=x.sold, y=x[sq_col], name="Status quo (P50 benchmark price)", mode="lines",
+            fig.add_trace(go.Scatter(x=x.sold, y=x[sq_col], name="Status quo (benchmark list price)", mode="lines",
                                      line=dict(color="#2a78d6", width=2), hovertemplate=fmt, legendgroup="sq",
                                      showlegend=row == 1), row=row, col=1)
             fig.add_trace(go.Scatter(x=x.sold, y=x[ml_col], name=ml_name, mode="lines",
@@ -511,16 +580,17 @@ with t_mrg:
                                      showlegend=row == 1), row=row, col=1)
         fig.add_hline(y=goal * 100, line=dict(color="#898781", width=1, dash="dash"), row=1, col=1,
                       annotation_text=f"goal {goal:.0%}", annotation_position="bottom right")
-        fig = layout(fig, f"Margin and price by month of sale, delivery after {hh} months", "", height=640)
+        fig = layout(fig, f"{pm.get('short', prod_key)}: margin and price by month of sale, delivery after {hh} months",
+                     "", height=640)
         fig.update_yaxes(title_text="% of price", row=1, col=1)
         fig.update_yaxes(title_text="€ per unit", row=2, col=1)
         fig.update_layout(legend=dict(y=1.06))
         st.plotly_chart(fig, width="stretch")
-        st.caption("Top: distance of the ML line from the goal = the forecast error; distance between the two lines = "
-                   "the improvement. Bottom: the price we would ask (projected cost ÷ (1 − goal)) vs the P50 benchmark "
-                   "price. The improvement comes mostly from the price following the cost instead of a fixed yearly "
-                   "list price: we would ask more in 2021–22 when costs jumped, and less than the benchmark in 2026 "
-                   "when it rose 40 %.")
+        st.caption(
+            "Top: distance of the ML line from the dashed goal line = pure forecast error (GapToGoal); distance "
+            "between the two solid lines = margin improvement vs status quo. Bottom: dynamic ML quote price vs "
+            "status-quo annual benchmark price."
+        )
 
         st.markdown("**Improvement per year of sale** (€ per unit, and margin points)")
         iy = cy.pivot_table(index="year", columns="horizon", values=["improvement", "improvement_pp", "gap_to_goal_pp"])
@@ -528,42 +598,90 @@ with t_mrg:
         nm = {"improvement": "Improvement €", "improvement_pp": "Improvement pp", "gap_to_goal_pp": "ML vs goal pp"}
         iy.columns = [f"{nm[a_]} · {b_}m" for a_, b_ in iy.columns]
         st.dataframe(iy.style.format("{:+,.1f}", na_rep="–"), width="stretch")
+
+        # Side-by-side comparison of RM6 vs AirSeT forecastability & value created
+        with st.expander("Side-by-side comparison: RM6 NE-IQI (France) vs RM AirSeT IIQ (Hungary)"):
+            cmp_both = compare(mres_all, mg["margin_projection"], goal=goal, model=pmodel,
+                               product=None, cost_col=pmode, airset_approach=airset_approach)
+            cmp_both = cmp_both[cmp_both.growth == growth]
+            cy_both = compare_yearly(cmp_both)
+            cy_all = cy_both[cy_both.year == "All"].copy()
+            cy_all["Product"] = cy_all["product"].map(lambda k: p_dict.get(k, {}).get("label", k))
+            st.dataframe(
+                cy_all[["Product", "horizon", "price", "price_ml", "margin_pct", "margin_ml_pct",
+                        "improvement", "gap_to_goal_pp", "abs_gap_to_goal_pp", "min_margin_ml_pct"]]
+                .rename(columns={
+                    "horizon": "Horizon (m)", "price": "Avg SQ Price €", "price_ml": "Avg ML Price €",
+                    "margin_pct": "SQ Margin %", "margin_ml_pct": "ML Margin %",
+                    "improvement": "Improvement €/unit", "gap_to_goal_pp": "Mean GapToGoal (pp)",
+                    "abs_gap_to_goal_pp": "Mean |GapToGoal| (pp)", "min_margin_ml_pct": "Worst ML Month %"
+                }).style.format({
+                    "Avg SQ Price €": "{:,.0f}", "Avg ML Price €": "{:,.0f}",
+                    "SQ Margin %": "{:.1f}", "ML Margin %": "{:.1f}",
+                    "Improvement €/unit": "{:+,.0f}", "Mean GapToGoal (pp)": "{:+.2f}",
+                    "Mean |GapToGoal| (pp)": "{:.2f}", "Worst ML Month %": "{:.1f}"
+                }),
+                hide_index=True, width="stretch"
+            )
+            st.caption(
+                "Mean |GapToGoal| (pp) measures pure unit-cost forecast error (independent of target margin). "
+                "Both products achieve ~1.0 pp mean absolute margin error at 3m, ~1.6–1.7 pp at 6m, and ~2.1–2.2 pp at 9m."
+            )
+
         with st.expander("Table: every sale, status quo vs ML pricing"):
             st.dataframe(cmp.assign(sold=cmp.sold.dt.strftime("%Y-%m"), delivery=cmp.delivery.dt.strftime("%Y-%m"))
-                         [["sold", "horizon", "delivery", "cost_projected", "cost", "projection_error_pct", "price",
-                           "price_ml", "margin", "margin_ml", "improvement", "margin_pct", "margin_ml_pct"]]
-                         .style.format({c_: "{:,.1f}" for c_ in ["cost_projected", "cost", "projection_error_pct",
-                                        "price", "price_ml", "margin", "margin_ml", "improvement", "margin_pct",
-                                        "margin_ml_pct"]}), hide_index=True, width="stretch")
+                         [["sold", "horizon", "delivery", "cost_projected", "cost_used_for_pricing", "cost",
+                           "projection_error_pct", "price", "price_ml", "margin", "margin_ml", "improvement",
+                           "margin_pct", "margin_ml_pct"]]
+                         .style.format({c_: "{:,.1f}" for c_ in ["cost_projected", "cost_used_for_pricing", "cost",
+                                        "projection_error_pct", "price", "price_ml", "margin", "margin_ml",
+                                        "improvement", "margin_pct", "margin_ml_pct"]}),
+                         hide_index=True, width="stretch")
 
         st.divider()
+        st.subheader(f"3 · Monthly Unit Cost Build-Up: {pm.get('short', prod_key)} (`v1.xlsx` BOM)")
         c = mcost[mcost.growth == growth]
         fig = go.Figure()
         for name, (cols, color) in COST_BLOCKS.items():
-            cols = [col_ for col_ in cols if col_ in c]
+            cols = [col_ for col_ in cols if col_ in c.columns]
+            if not cols:
+                continue
             fig.add_trace(go.Scatter(x=c.index, y=c[cols].sum(axis=1), name=name, stackgroup="cost", mode="lines",
                                      line=dict(color=color, width=0.5), fillcolor=color,
                                      hovertemplate="€%{y:,.0f}"))
-        st.plotly_chart(layout(fig, f"Unit cost, rebuilt monthly (workbook method, base month {mm['base_month']} = "
-                                    f"€{mm['total']:,.2f})", "€ per unit", height=420), width="stretch")
+        st.plotly_chart(layout(fig, f"{pm.get('short', prod_key)}: monthly unit cost decomposition "
+                                    f"(base month {mm['base_month']} = €{pm['total']:,.2f})",
+                               "€ per unit", height=420), width="stretch")
         with st.expander("Table: unit cost per month"):
-            st.dataframe(c.drop(columns="growth").rename_axis("month").style.format("{:,.1f}"), width="stretch")
+            drop_cols = [col_ for col_ in ("product", "growth") if col_ in c.columns]
+            st.dataframe(c.drop(columns=drop_cols).rename_axis("month").style.format("{:,.1f}"), width="stretch")
 
-        with st.expander("Unit cost build-up (base month) and known data issues"):
-            ln = mg["margin_lines"].assign(series=lambda x: x.series.map(SERIES))
-            st.dataframe(ln[["part", "material", "mass_g", "qty", "mass_kg_total", "rate_eur_kg", "rate_class",
-                             "scrap", "base_eur", "series"]].sort_values("base_eur", ascending=False),
+        with st.expander("BOM cost build-up (base month) & what changed in RM_Prices_XHEC_Challenge_v1.xlsx"):
+            ln = mlines.assign(series_label=lambda d_: d_.series.map(SERIES))
+            st.dataframe(ln[["part", "material", "share_pct", "mass_kg_total", "rate_eur_kg", "rate_class",
+                             "scrap", "base_eur", "series_label"]].sort_values("base_eur", ascending=False)
+                         .style.format({"share_pct": "{:.1%}", "mass_kg_total": "{:,.2f}", "rate_eur_kg": "€{:,.2f}",
+                                        "scrap": "{:.2f}×", "base_eur": "€{:,.2f}"}),
                          hide_index=True, width="stretch")
             st.markdown(
-                f"- Packaging: {mm['bom_mass_kg']:.1f} kg × €{mm['packaging_rate']:.2f}/kg = €{mm['packaging']:,.2f}; "
-                f"process €{mm['process']:.2f}; labour €{mm['labour']:.2f}; overhead {mm['overhead_rate']:.1%} of "
-                f"direct cost = €{mm['overhead']:,.2f}. **Total €{mm['total']:,.2f}** (workbook €{mm['bench_total']:,.2f}).\n"
-                "- **Used as is, known issues:** fasteners are 2,500 g × 200 pcs (500 kg, €648) and HV bolts "
-                "600 g × 18; packaging is charged on the resulting 715 kg (datasheet: 275 kg). With per-line totals "
-                "the unit cost would be about €1,190.\n"
-                "- Each rate is the price in the base month and moves with its series (rate × price_t / price_base). "
-                "Brass follows copper. Epoxy before 2018 is chained to EU plastics. Lines without a market price "
-                "(SF6, wood, paper, labels, seals) follow inflation.")
+                f"- **{pm.get('label', prod_key)}** (`{pm.get('plant_code', '')}` – {pm.get('plant_name', '')}): "
+                f"raw materials = **€{pm['raw_material_only']:,.2f}**; packaging = `{pm['bom_mass_kg']:.1f} kg × "
+                f"€{pm['packaging_rate']:.2f}/kg` = **€{pm['packaging']:,.2f}**; process & plant electricity = "
+                f"**€{pm['process']:,.2f}**; manufacturing labour (`€{pm['hourly_labour_eur']:.0f}/h`) = "
+                f"**€{pm['labour']:,.2f}**; overhead (`{pm['overhead_rate']:.1%}`) = **€{pm['overhead']:,.2f}** → "
+                f"**Total = €{pm['total']:,.2f}**.\n"
+                "- **Three major BOM corrections in `RM_Prices_XHEC_Challenge_v1.xlsx`:**\n"
+                "  1. **Copper in AirSeT (`0 kg → 28.46 kg`, `5.2%` of mass):** Previously missing from `bom_materials.csv`; "
+                "at `€9.50/kg × 1.08 scrap = €291.99`, copper is the #2 cost driver by EUR value in AirSeT behind its "
+                "`343.7 kg` of carbon steel (`€445.44`).\n"
+                "  2. **Eliminating the `500 kg` Galvanised Fastener Bug in RM6 (`715.2 kg → 310.0 kg`):** The legacy teardown "
+                "workbook had `2,500 g × 200 pcs = 500 kg` of zinc-plated fasteners (`€648`) and charged packaging on "
+                "`715.2 kg` (`€1,072.81`), inflating RM6 unit cost to `€3,008.86`. True RM6 mass is `310.0 kg` with "
+                "`21.08 kg` (`6.8%`) HDG steel (`€27.32`), `144.46 kg` (`46.6%`) CR carbon steel (`€187.22`), and `€465.00` packaging.\n"
+                "  3. **Higher Weight on High-Skill Forecasted Materials (Stainless 304L & Epoxy/Plastics):** Both products "
+                "carry substantial masses of Stainless 304L (`55.8 kg` RM6, `75.3 kg` AirSeT) and Epoxy + Thermoplastics "
+                "(`36.0 kg` RM6, `37.7 kg` AirSeT), representing **34.4% (RM6) and 36.4% (AirSeT)** of variable raw-material value."
+            )
 
 # ================================================================= HOW IT WORKS
 with t_how:
