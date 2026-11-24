@@ -43,9 +43,9 @@ def local_inputs(source, temp):
     epoxy = source / "Epoxy for student.xlsx"
     if not epoxy.is_file():
         raise FileNotFoundError(f"Missing {epoxy}.")
-    (result / epoxy.name).symlink_to(epoxy)
+    shutil.copy2(epoxy, result / epoxy.name)
     if (source / ENERGY).is_file():
-        (result / ENERGY).symlink_to(source / ENERGY)
+        shutil.copy2(source / ENERGY, result / ENERGY)
     elif (source / "data.zip").is_file():
         with ZipFile(source / "data.zip") as archive:
             if ENERGY.as_posix() in archive.namelist():

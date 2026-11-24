@@ -4,6 +4,8 @@
 
 Use the same Python environment that generated the Parquet files. From the existing team checkout:
 
+### macOS / Linux
+
 ```bash
 git fetch origin web-app
 git switch --track origin/web-app  # first checkout only
@@ -11,10 +13,25 @@ git switch --track origin/web-app  # first checkout only
 .venv/bin/python web-v2/serve.py
 ```
 
+### Windows (PowerShell)
+
+```powershell
+git fetch origin web-app
+git switch --track origin/web-app  # first checkout only
+.\.venv\Scripts\python.exe -m pip install -r streamlit_app/requirements.txt
+.\.venv\Scripts\python.exe web-v2/serve.py
+```
+
+On either platform, if you already have a local `web-app` branch, use `git switch web-app` and `git pull --ff-only` after fetching. If your Python environment has another name, use its Python executable.
+
 Open <http://127.0.0.1:8512/>. Add `--port 8513` if port 8512 is in use. The launcher finds the repository’s `outputs/` automatically. It uses the same forecast and cost adapter as the decision Streamlit app and prepares all 12 combinations without retraining. If the Parquet files were generated with PyArrow 26.0.1 and an older reader reports a histogram error, install the writer version in your environment:
 
 ```bash
 .venv/bin/python -m pip install pyarrow==26.0.1
+```
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyarrow==26.0.1
 ```
 
 ## Input locations
