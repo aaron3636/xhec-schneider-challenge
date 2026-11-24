@@ -21,7 +21,6 @@ def load_decisions(output_dir: str):
     panel = pd.read_parquet(out / "panel.parquet")
     forecasts = pd.read_parquet(out / "forecasts.parquet")
     lines = pd.read_parquet(out / "margin_lines.parquet")
-    benchmarks = pd.read_parquet(out / "margin_price.parquet")
     # Match the same local files used when running margin.py.
     source = Path(os.environ.get("SCHNEIDER_DATA_DIR", margin.DATA_DIR)).expanduser().resolve()
     margin.EPOXY_XLSX = source / margin.EPOXY_XLSX.name
@@ -61,4 +60,4 @@ def load_decisions(output_dir: str):
                             raise ValueError(f"Missing unit cost for {product}, {kind}, {months}m, {growth}.")
                         rows.append(cost.assign(product=product, growth=growth, kind=kind,
                                                 model=name, scenario=scenario))
-    return meta, pd.concat(latest_rows), pd.concat(rows, ignore_index=True), lines, benchmarks
+    return meta, pd.concat(latest_rows), pd.concat(rows, ignore_index=True), lines

@@ -43,10 +43,10 @@ st.markdown("""<style>
 .quote-threshold{font-size:clamp(1.2rem,2.1vw,1.85rem);line-height:1.2;overflow-wrap:anywhere}
 </style>""", unsafe_allow_html=True)
 st.caption("SCHNEIDER ELECTRIC × X-HEC  /  GROUP 3")
-st.title("Procurement & quotation decisions")
+st.title("Switchgear Decision Desk")
 st.caption("Local model outputs · Cost and pricing scenarios")
 try:
-    meta, forecast, projections, lines, benchmarks = load_decisions(OUT)
+    meta, forecast, projections, lines = load_decisions(OUT)
 except (OSError, ValueError, KeyError) as error:
     st.error(f"Cannot load local decision inputs. {error}")
     st.info("Run run_backtest.py and margin.py first. See the README for local data and output paths.")
@@ -104,7 +104,7 @@ def material_change_color(value):
 
 
 with purchase:
-    st.subheader("Purchasing decision board")
+    st.subheader("Material Purchasing Outlook")
 
     timing_product = st.radio("Product to compare", list(NAMES), format_func=NAMES.get,
                               horizontal=True, key="procurement_timing_product")
@@ -216,7 +216,7 @@ with purchase:
                    "Check storage, financing, demand and supplier commitments before buying.")
         st.caption("Forecasts used · " + " · ".join(f"{months}m: {forecast_model(kind, months)}" for months in (3, 6, 9)))
     st.divider()
-    st.subheader("Total cost by purchasing window",
+    st.subheader("Unit Cost by Purchasing Window",
                  help="Central uses the selected model. Upper stress applies simultaneous upper material forecasts. It is a sensitivity scenario.")
     timing_rows = []
     for months in (3, 6, 9):
@@ -250,7 +250,7 @@ with purchase:
 with compare:
     left, right = st.columns([2.3, 1], gap="large")
     with left:
-        st.subheader("Compare the cost of one unit")
+        st.subheader("Unit Manufacturing Cost Comparison")
         for card, (key, label) in zip(st.columns(2), NAMES.items()):
             cost = points.at[key, "total"]
             change = round(cost - meta["products"][key]["total"], 2)
@@ -258,18 +258,23 @@ with compare:
             panel = card.container(key=f"unit_cost_up_{key}") if change > 0 else card
             panel.metric(label, eur(cost), delta, delta_color="inverse" if change else "off",
                         help="Modeled manufacturing cost per unit using the team's BOM v1 configuration.")
-        cost_compare = pd.DataFrame({"Selected forecast": points.total, "Naive": baseline.total})
-        cost_compare = cost_compare.rename(index=NAMES).rename_axis("Product").reset_index().melt(
-            "Product", var_name="Forecast", value_name="Cost"
+        cost_compare = go.Figure()
+        for label, data, color in (
+            ("Selected forecast", points, "#08783c"),
+            ("Naive", baseline, "#628394"),
+        ):
+            cost_compare.add_bar(
+                x=data.total.reindex(NAMES), y=list(NAMES.values()), orientation="h",
+                name=label, marker_color=color, hovertemplate="€%{x:,.2f}/unit",
+            )
+        cost_compare.update_layout(
+            barmode="group", height=235, margin=dict(l=8, r=14, t=44, b=16),
+            xaxis=dict(title="Modeled cost (€/unit)", automargin=True),
+            yaxis=dict(automargin=True),
+            legend=dict(orientation="h", x=0, xanchor="left", y=1, yanchor="bottom",
+                        font=dict(size=11)),
         )
-        st.altair_chart(alt.Chart(cost_compare).mark_bar().encode(
-            x=alt.X("Cost:Q", title="Modeled EUR per unit", stack=None),
-            y=alt.Y("Product:N", title=None),
-            yOffset="Forecast:N",
-            color=alt.Color("Forecast:N", scale=alt.Scale(domain=["Selected forecast", "Naive"],
-                                                           range=["#08783c", "#628394"]), title=None),
-            tooltip=["Product", "Forecast", alt.Tooltip("Cost:Q", format=",.2f")],
-        ).properties(height=125), use_container_width=True)
+        st.plotly_chart(cost_compare, use_container_width=True, config={"displayModeBar": False})
     drivers = {
         "steel_cr_de": "Carbon steel", "steel_hdg_de": "Galvanised steel",
         "stainless_304": "Stainless steel", "copper_eur": "Copper",
@@ -309,7 +314,7 @@ with compare:
                 )
         st.caption("Largest direct material change vs. base")
 
-    st.subheader("Material impact vs base")
+    st.subheader("Material Cost Variance vs. Base")
     st.caption("Change in direct material cost per unit. Packaging, labour, process and overhead appear in the breakdown below.")
     impact = impact.loc[impact.abs().max(axis=1).sort_values(ascending=False).index].rename(columns=NAMES)
     material_table = impact.rename_axis("Material").reset_index()
@@ -318,17 +323,18 @@ with compare:
                  hide_index=True, use_container_width=True)
 
     with st.expander("Chart · material cost increases and decreases"):
-        bars = material_table.melt("Material", var_name="Product", value_name="Impact")
-        bars["Direction"] = bars.Impact.map(lambda value: "Increase" if value > 0 else "Decrease" if value < 0 else "Flat")
-        st.altair_chart(alt.Chart(bars).mark_bar().encode(
-            x=alt.X("Impact:Q", title="Change vs base (€/unit)", stack=None),
-            y=alt.Y("Material:N", sort=list(impact.index), title=None),
-            yOffset="Product:N",
-            color=alt.Color("Direction:N", scale=alt.Scale(
-                domain=["Increase", "Decrease", "Flat"], range=["#b42318", "#087747", "#a0aca6"]), title=None),
-            opacity=alt.Opacity("Product:N", scale=alt.Scale(range=[0.58, 1]), title=None),
-            tooltip=["Material", "Product", alt.Tooltip("Impact:Q", format="+.2f")],
-        ).properties(height=230), use_container_width=True)
+        bars = go.Figure()
+        for product_name, opacity in zip(NAMES.values(), (1, 0.63)):
+            values = impact[product_name]
+            colors = ["#b42318" if v > 0 else "#087747" if v < 0 else "#a0aca6" for v in values]
+            bars.add_bar(x=values, y=impact.index, orientation="h", name=product_name,
+                         marker_color=colors, opacity=opacity, hovertemplate="%{x:+.2f} €/unit")
+        bars.update_layout(
+            barmode="group", height=330, margin=dict(l=8, r=8, t=8, b=8),
+            xaxis=dict(title="Change vs base (€/unit)", zeroline=True, zerolinecolor="#87968e"),
+            yaxis=dict(autorange="reversed"), legend=dict(orientation="h", y=1.12),
+        )
+        st.plotly_chart(bars, use_container_width=True, config={"displayModeBar": False})
     with st.expander("Manufacturing cost breakdown"):
         fields = [
             ("Materials", "material_parts", "BOM v1 × base rates × 1.08 scrap; indices move each line. Includes modeled residuals."),
@@ -349,7 +355,7 @@ with compare:
 with quote:
     thresholds, decision_panel = st.columns([1.75, 1], gap="large")
     with thresholds:
-        st.subheader("Review a fixed-price offer")
+        st.subheader("Fixed-Price Quote Review")
         if kind == "quarter":
             st.info("This quote uses quarter-average costs. Choose Single delivery month above for a specific delivery.")
         with st.container(border=True):
@@ -359,7 +365,7 @@ with quote:
             margin = settings[1].number_input("Target gross margin (%)", min_value=0, max_value=95, value=82,
                                              help="82% is the branch's base assumption. Price = cost ÷ (1 − margin).")
             stress = settings[2].selectbox("Cost-risk scenario", ["Copper-only stress", "All-material upper stress"],
-                                          help="Copper-only uses the upper forecast for copper. All-material stress applies upper forecasts together. These are sensitivity scenarios.")
+                                          help="Copper-only raises copper to its upper forecast. All-material stress applies upper forecasts together. Neither assigns a probability to the resulting unit cost.")
         central_cost = points.at[product, "total"]
         upper = selected.query("product == @product and scenario == @stress").total.iloc[0]
         central_quote = ceil(required_price(central_cost, margin) * 100) / 100
@@ -420,14 +426,14 @@ with quote:
             st.altair_chart((dots + goal).properties(height=76), use_container_width=True)
 
 with adopt:
-    st.subheader("Make the AirSeT case")
+    st.subheader("AirSeT Quote Comparison")
     scenario_costs = selected[selected.scenario.eq(stress)].set_index("product").total
     quotes = pd.DataFrame({
         "Central quote": points.total.map(lambda cost: required_price(cost, margin)),
         stress: scenario_costs.map(lambda cost: required_price(cost, margin)),
     }).reindex(list(NAMES))
     gap = quotes.loc[AIR] - quotes.loc[RM6]
-    st.caption(f"Modeled quotes at the {margin}% target margin from Quote review · EUR per unit")
+    st.caption(f"Target-margin quotes · {margin}% gross margin and {stress.lower()} from Quote review · EUR per unit")
     st.dataframe(quotes.rename(index=NAMES).rename_axis("Product").reset_index(),
                  column_config={name: st.column_config.NumberColumn(name, format="€%.2f") for name in quotes},
                  hide_index=True, use_container_width=True)
@@ -444,22 +450,58 @@ with adopt:
                  "at present value for AirSeT to break even.")
     else:
         st.write("At the central quotes, AirSeT is at or below the RM6 upfront quote.")
-    with st.expander("Reference pricing scenarios"):
-        latest = benchmarks.sort_index().iloc[-1]
-        rm6_price = latest[RM6]
-        scenarios = [
-            ("Cost-scaled parity", latest["AirSeT_cost_parity"], "RM6 P50 × AirSeT/RM6 base-cost ratio."),
-            ("Green-premium convergence", latest["AirSeT_green_convergence"],
-             "AirSeT uses the P90 price tier before 2026 and the RM6 P50 price tier in 2026."),
-        ]
-        st.caption(f"{benchmarks.index.max()} synthetic benchmarks · RM6 P50: {eur(rm6_price)}")
-        for name, price, rule in scenarios:
-            st.write(f"**{name}** · AirSeT {eur(price)} · gap {eur(price - rm6_price)}. {rule}")
+    st.divider()
+    st.subheader("AirSeT negotiation range",
+                 help="The profit-preserving floor matches RM6 gross profit per unit. "
+                      "The upper end applies the same gross-margin target to AirSeT.")
+    negotiation_case = st.radio("Cost basis for negotiation", ["Central", stress], horizontal=True,
+                                key="airset_negotiation_basis")
+    costs = points.total if negotiation_case == "Central" else scenario_costs
+    rm6_cost, air_cost = costs.loc[RM6], costs.loc[AIR]
+    rm6_offer = ceil(required_price(rm6_cost, margin) * 100) / 100
+    target_offer = ceil(required_price(air_cost, margin) * 100) / 100
+    rm6_profit = rm6_offer - rm6_cost
+    profit_floor = ceil(round((air_cost + rm6_profit) * 100, 8)) / 100
+    if profit_floor <= target_offer:
+        with st.container(border=True):
+            st.markdown(f"**{eur(profit_floor)}–{eur(target_offer)}/unit** preserves at least RM6’s modeled "
+                        f"gross profit of **{eur(rm6_profit)}/unit** through the {margin}% target-margin quote.")
+    else:
+        st.info("The equal-profit price is above the target-margin quote for this cost basis.")
+    st.caption(f"{negotiation_case} cost basis · RM6 {eur(rm6_cost)}/unit · AirSeT {eur(air_cost)}/unit")
+    offer_options = [
+        ("Preserve RM6 gross profit", profit_floor),
+        ("Apply target gross margin", target_offer),
+    ]
+    negotiation = pd.DataFrame([
+        {"AirSeT pricing option": label, "Quote / unit": price,
+         "Gross margin": 100 * (price - air_cost) / price,
+         "vs target (pp)": round(100 * (price - air_cost) / price - margin, 2),
+         "Gross profit / unit": price - air_cost,
+         "Profit change vs RM6": round(price - air_cost - rm6_profit, 2),
+         "Profit change vs AirSeT target": round(price - target_offer, 2)}
+        for label, price in offer_options
+    ])
+    st.dataframe(
+        negotiation.style.map(lambda value: material_change_color(-value),
+                              subset=["Profit change vs RM6", "Profit change vs AirSeT target"])
+        .map(lambda value: "color: #2462ae" if value < 0 else "", subset=["vs target (pp)"]),
+        column_config={
+            "Quote / unit": st.column_config.NumberColumn(format="€%.2f"),
+            "Gross margin": st.column_config.NumberColumn(format="%.2f%%"),
+            "vs target (pp)": st.column_config.NumberColumn(
+                format="%+.2f pp", help="AirSeT gross margin minus the target gross margin, in percentage points."),
+            "Gross profit / unit": st.column_config.NumberColumn(format="€%.2f"),
+            "Profit change vs RM6": st.column_config.NumberColumn(format="%+.2f €"),
+            "Profit change vs AirSeT target": st.column_config.NumberColumn(format="%+.2f €"),
+        },
+        hide_index=True, use_container_width=True,
+    )
     st.divider()
     render_market_screen(target, kind)
 
 with evidence:
-    st.subheader("What supports the decision?")
+    st.subheader("Forecast Evidence & Cost Assumptions")
     st.caption("Forecasts come from the local main pipeline. Date and model provenance are shown below. High-side stresses are cost sensitivities.")
     st.write("Rachel recommended 22.5% on forecast direct costs without additional smoothing. Olivier’s 275 kg packaging instruction "
              "relates to the legacy RM6 reference teardown. This branch’s comparison uses 310 kg and 547.3 kg from BOM v1, "

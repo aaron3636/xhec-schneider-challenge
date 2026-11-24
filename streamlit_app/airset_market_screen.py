@@ -53,7 +53,7 @@ def svg_region(polygons, name, status, border=".28"):
 
 
 def render_customer_lookup(countries):
-    st.markdown("**Check a customer operating market**")
+    st.markdown("**Customer Market Screening**")
     st.caption("New 24 kV sites · Sources reviewed Nov 2026")
     options = {row["properties"]["name"]: row.get("id") for row in countries}
     # Natural Earth's low-resolution map omits Malta.
@@ -93,7 +93,7 @@ def render_customer_lookup(countries):
 
 
 def render_market_screen(target, kind):
-    st.subheader("Where to prioritize AirSeT")
+    st.subheader("AirSeT Go-to-Market Priorities")
     st.caption("SF₆-related rules for new 24 kV switchgear · Selected jurisdictions reviewed in November 2026")
     years = st.slider("Asset planning horizon (years)", 1, 50, 40,
                       help="The UK DESNZ study uses 40 years to annualize switchgear capital costs. "
