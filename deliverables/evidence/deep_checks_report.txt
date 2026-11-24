@@ -1,0 +1,185 @@
+
+NAIVE MARGIN VS ENSEMBLE
+              product                    model  horizon  improvement     price_ml  abs_gap_to_goal_pp
+    RM6_NE_IQI_433520                    Naive        3   381.513723  8466.549121            0.656757
+    RM6_NE_IQI_433520                    Naive        6   472.270826  8444.179917            1.073544
+    RM6_NE_IQI_433520                    Naive        9   548.778820  8433.862932            1.438693
+RMAirSeT IIQ 24kV IEC                    Naive        3   419.741457 12547.693013            0.624803
+RMAirSeT IIQ 24kV IEC                    Naive        6   608.061379 12566.317898            1.005154
+RMAirSeT IIQ 24kV IEC                    Naive        9   776.559162 12604.573934            1.344267
+    RM6_NE_IQI_433520       Ensemble + futures        3   390.630381  8475.665779            0.604746
+    RM6_NE_IQI_433520       Ensemble + futures        6   475.774867  8447.683958            1.002277
+    RM6_NE_IQI_433520       Ensemble + futures        9   538.118744  8423.202856            1.349036
+RMAirSeT IIQ 24kV IEC       Ensemble + futures        3   443.405090 12571.356646            0.581311
+RMAirSeT IIQ 24kV IEC       Ensemble + futures        6   629.975562 12588.232082            0.960227
+RMAirSeT IIQ 24kV IEC       Ensemble + futures        9   781.052249 12609.067022            1.249375
+    RM6_NE_IQI_433520 Chronos-2 + EU producers        3   376.975896  8462.011294            0.617268
+    RM6_NE_IQI_433520 Chronos-2 + EU producers        6   415.568461  8387.477552            1.037905
+    RM6_NE_IQI_433520 Chronos-2 + EU producers        9   470.886907  8355.971019            1.354692
+RMAirSeT IIQ 24kV IEC Chronos-2 + EU producers        3   426.825107 12554.776663            0.585540
+RMAirSeT IIQ 24kV IEC Chronos-2 + EU producers        6   541.841616 12500.098136            0.981041
+RMAirSeT IIQ 24kV IEC Chronos-2 + EU producers        9   672.206642 12500.221415            1.269080
+
+2021 AND 2026 PRICE SCENARIO
+              product year  horizon  n  improvement  gap_to_goal_pp
+    RM6_NE_IQI_433520 2020        3 12  -254.693672       -0.699765
+    RM6_NE_IQI_433520 2021        3 12  1805.696272       -0.863707
+    RM6_NE_IQI_433520 2026        3  5 -2331.300889       -0.575414
+    RM6_NE_IQI_433520 2020        6 12  -224.416323       -2.255969
+    RM6_NE_IQI_433520 2021        6 12  1785.459216       -1.764922
+    RM6_NE_IQI_433520 2026        6  2 -2517.435804       -1.185663
+    RM6_NE_IQI_433520 2020        9 12  -205.320341       -4.145850
+    RM6_NE_IQI_433520 2021        9 12  1720.848888       -1.835713
+RMAirSeT IIQ 24kV IEC 2020        3 12  -930.766112       -0.668442
+RMAirSeT IIQ 24kV IEC 2021        3 12  2287.148362       -0.795657
+RMAirSeT IIQ 24kV IEC 2026        3  5 -3088.060639       -0.319587
+RMAirSeT IIQ 24kV IEC 2020        6 12  -857.847315       -2.288493
+RMAirSeT IIQ 24kV IEC 2021        6 12  2316.741926       -1.637227
+RMAirSeT IIQ 24kV IEC 2026        6  2 -3328.717096       -0.688802
+RMAirSeT IIQ 24kV IEC 2020        9 12  -795.102299       -4.323571
+RMAirSeT IIQ 24kV IEC 2021        9 12  2262.222235       -1.654217
+
+P90 EFFECT
+              product  horizon                  mode  improvement  abs_gap_to_goal_pp  min_margin_ml_pct
+    RM6_NE_IQI_433520        3        cost_projected   390.630381            0.604746          79.546810
+    RM6_NE_IQI_433520        6        cost_projected   475.774867            1.002277          76.978828
+    RM6_NE_IQI_433520        9        cost_projected   538.118744            1.349036          75.486978
+RMAirSeT IIQ 24kV IEC        3        cost_projected   443.405090            0.581311          79.316192
+RMAirSeT IIQ 24kV IEC        6        cost_projected   629.975562            0.960227          76.578039
+RMAirSeT IIQ 24kV IEC        9        cost_projected   781.052249            1.249375          74.807375
+    RM6_NE_IQI_433520        3 cost_projected_p90_cu   591.815594            0.633275          80.112249
+    RM6_NE_IQI_433520        6 cost_projected_p90_cu   775.032213            1.102679          77.713955
+    RM6_NE_IQI_433520        9 cost_projected_p90_cu   909.944386            1.498121          76.378018
+RMAirSeT IIQ 24kV IEC        3 cost_projected_p90_cu   585.186224            0.584583          79.582737
+RMAirSeT IIQ 24kV IEC        6 cost_projected_p90_cu   840.871011            1.005205          76.955133
+RMAirSeT IIQ 24kV IEC        9 cost_projected_p90_cu  1043.088711            1.344224          75.266546
+    RM6_NE_IQI_433520        3    cost_projected_qtr   393.898504            0.607386          79.501586
+    RM6_NE_IQI_433520        6    cost_projected_qtr   473.843580            1.009619          76.899119
+    RM6_NE_IQI_433520        9    cost_projected_qtr   542.621601            1.352402          75.509754
+RMAirSeT IIQ 24kV IEC        3    cost_projected_qtr   445.434910            0.584321          79.281804
+RMAirSeT IIQ 24kV IEC        6    cost_projected_qtr   626.376336            0.958214          76.509849
+RMAirSeT IIQ 24kV IEC        9    cost_projected_qtr   788.059386            1.246708          74.826164
+
+COST SKILL Validation
+              product              model  horizon   n     mape  naive_mape    skill                          sample
+    RM6_NE_IQI_433520 Ensemble + futures        3 105 3.274943    3.516913 6.880178 Validation delivery before 2026
+    RM6_NE_IQI_433520 Ensemble + futures        6 102 5.091855    5.402023 5.741711 Validation delivery before 2026
+    RM6_NE_IQI_433520 Ensemble + futures        9  99 6.579279    6.985698 5.817881 Validation delivery before 2026
+    RM6_NE_IQI_433520              Naive        3 105 3.516913    3.516913 0.000000 Validation delivery before 2026
+    RM6_NE_IQI_433520              Naive        6 102 5.402023    5.402023 0.000000 Validation delivery before 2026
+    RM6_NE_IQI_433520              Naive        9  99 6.985698    6.985698 0.000000 Validation delivery before 2026
+RMAirSeT IIQ 24kV IEC Ensemble + futures        3 105 3.250675    3.437196 5.426540 Validation delivery before 2026
+RMAirSeT IIQ 24kV IEC Ensemble + futures        6 102 5.078212    5.225530 2.819198 Validation delivery before 2026
+RMAirSeT IIQ 24kV IEC Ensemble + futures        9  99 6.389060    6.810337 6.185845 Validation delivery before 2026
+RMAirSeT IIQ 24kV IEC              Naive        3 105 3.437196    3.437196 0.000000 Validation delivery before 2026
+RMAirSeT IIQ 24kV IEC              Naive        6 102 5.225530    5.225530 0.000000 Validation delivery before 2026
+RMAirSeT IIQ 24kV IEC              Naive        9  99 6.810337    6.810337 0.000000 Validation delivery before 2026
+
+COST SKILL Delivery
+              product              model  horizon  n      mape  naive_mape     skill        sample
+    RM6_NE_IQI_433520 Ensemble + futures        3  8  3.975528    4.456062 10.783836 Delivery 2026
+    RM6_NE_IQI_433520 Ensemble + futures        6  8  8.361740    8.774257  4.701442 Delivery 2026
+    RM6_NE_IQI_433520 Ensemble + futures        9  8 10.515923   10.718500  1.889977 Delivery 2026
+    RM6_NE_IQI_433520              Naive        3  8  4.456062    4.456062  0.000000 Delivery 2026
+    RM6_NE_IQI_433520              Naive        6  8  8.774257    8.774257  0.000000 Delivery 2026
+    RM6_NE_IQI_433520              Naive        9  8 10.718500   10.718500  0.000000 Delivery 2026
+RMAirSeT IIQ 24kV IEC Ensemble + futures        3  8  2.523992    2.880610 12.379973 Delivery 2026
+RMAirSeT IIQ 24kV IEC Ensemble + futures        6  8  5.388882    5.780772  6.779199 Delivery 2026
+RMAirSeT IIQ 24kV IEC Ensemble + futures        9  8  6.042116    6.255475  3.410751 Delivery 2026
+RMAirSeT IIQ 24kV IEC              Naive        3  8  2.880610    2.880610  0.000000 Delivery 2026
+RMAirSeT IIQ 24kV IEC              Naive        6  8  5.780772    5.780772  0.000000 Delivery 2026
+RMAirSeT IIQ 24kV IEC              Naive        9  8  6.255475    6.255475  0.000000 Delivery 2026
+COST_DM RM6_NE_IQI_433520 3 0.054342903327364814 worst {'sold': Timestamp('2021-02-01 00:00:00'), 'margin_ml_pct': 79.54680996983296, 'projection_error_pct': -11.994168276678309}
+COST_DM RM6_NE_IQI_433520 6 0.08891929285694791 worst {'sold': Timestamp('2020-11-01 00:00:00'), 'margin_ml_pct': 76.97882779778249, 'projection_error_pct': -21.81110569918696}
+COST_DM RM6_NE_IQI_433520 9 0.07414086597158556 worst {'sold': Timestamp('2020-10-01 00:00:00'), 'margin_ml_pct': 75.48697789026727, 'projection_error_pct': -26.56964155858519}
+COST_DM RMAirSeT IIQ 24kV IEC 3 0.19265240165607353 worst {'sold': Timestamp('2021-03-01 00:00:00'), 'margin_ml_pct': 79.31619195842941, 'projection_error_pct': -12.975405864222989}
+COST_DM RMAirSeT IIQ 24kV IEC 6 0.3315024842944198 worst {'sold': Timestamp('2020-11-01 00:00:00'), 'margin_ml_pct': 76.5780388856214, 'projection_error_pct': -23.149048399068928}
+COST_DM RMAirSeT IIQ 24kV IEC 9 0.06388693254945065 worst {'sold': Timestamp('2020-10-01 00:00:00'), 'margin_ml_pct': 74.80737455066262, 'projection_error_pct': -28.550519531208927}
+
+LONG HORIZONS
+       target  horizon   Skill %  DM p-value
+aluminium_eur        3  6.265626    0.064524
+aluminium_eur        6  3.530794    0.419215
+aluminium_eur        9  5.848757    0.202766
+   copper_eur        3 -0.609072    0.846672
+   copper_eur        6  0.612521    0.896344
+   copper_eur        9 -0.076868    0.989148
+  plastics_eu        3 18.339047    0.021965
+  plastics_eu        6 12.919403    0.105409
+  plastics_eu        9  8.484867    0.318856
+stainless_304        3  7.287945    0.112484
+stainless_304        6  6.276974    0.248371
+stainless_304        9  6.124338    0.387112
+  steel_cr_de        3  5.716742    0.213624
+  steel_cr_de        6 -1.342120    0.820513
+  steel_cr_de        9  5.348870    0.289182
+ steel_hdg_de        3  5.086332    0.288353
+ steel_hdg_de        6 -1.644314    0.782432
+ steel_hdg_de        9  4.639368    0.335733
+
+RECENT VALIDATION
+       target  n   Skill %  DM p-value
+aluminium_eur 57  3.208811    0.262897
+   copper_eur 57 -1.623504    0.614595
+  plastics_eu 57 31.083627    0.000797
+stainless_304 56  9.532220    0.029578
+  steel_cr_de 58  8.898156    0.180704
+ steel_hdg_de 58  8.915283    0.174252
+
+QUARTER LIVE
+       target     origin target_month       price0   pred_price     lo_price     hi_price
+aluminium_eur 2026-09-01   2026-12-01  2853.589123  2874.246899  2666.019688  3117.415852
+   copper_eur 2026-09-01   2026-12-01 12579.796531 12604.756709 11611.236533 13702.178714
+  plastics_eu 2026-09-01   2026-12-01   113.600000   112.375840   109.038186   116.982136
+stainless_304 2026-08-01   2026-11-01  2728.000000  2723.156227  2548.557879  2929.499646
+  steel_cr_de 2026-09-01   2026-12-01   850.000000   862.318285   800.291677   935.211927
+ steel_hdg_de 2026-09-01   2026-12-01   878.000000   889.613613   828.230428   957.435317
+ORIGINS FROM 2025
+ model                     horizon  kind   
+Chronos-2 + EU producers  3        month       5.834374
+                                   quarter     9.171514
+                          6        month       2.039531
+                                   quarter     4.123768
+                          9        month       2.063051
+                                   quarter     2.201930
+Ensemble + futures        3        month       6.853165
+                                   quarter    11.202585
+                          6        month       5.367154
+                                   quarter     6.352581
+                          9        month       2.760029
+                                   quarter     3.923328
+Name: skill, dtype: float64
+
+WORKBOOK RM_Prices_XHEC_Challenge_v1.xlsx [('BOM_Materials', 28, 10)]
+product_ref | plant_code | plant_name | material_label_source | material_family | share_pct | mass_kg | eu_series_ids | ww_series_ids | comment
+RMAirSeT IIQ 24kV IEC | ETO_HU1100 | Duna Smart Power Systems | Carbon Steel EU (CR coil) | Carbon steel | 0.628 | 343.7 | L01;S09 | S04;S12
+RMAirSeT IIQ 24kV IEC | ETO_HU1100 | Duna Smart Power Systems | Stainless Steel EU 304L | Stainless steel | 0.139 | 75.3 | L02;S09 | S03
+RMAirSeT IIQ 24kV IEC | ETO_HU1100 | Duna Smart Power Systems | PBT Polybutylene terephthalate EU | Engineering plastic | 0.019 | 10.4 | L04;S11 | S13
+RMAirSeT IIQ 24kV IEC | ETO_HU1100 | Duna Smart Power Systems | Not categorized ETP EU | Engineering plastic | 0.015 | 8.1 | L06;S11 | S13 | ETP = engineering thermoplastics, grade unknown
+RMAirSeT IIQ 24kV IEC | ETO_HU1100 | Duna Smart Power Systems | Aluminium /ton | Aluminium | 0.009 | 4.9 | D02;S08;L07 | S02
+RMAirSeT IIQ 24kV IEC | ETO_HU1100 | Duna Smart Power Systems | Other | Other | 0.103 | 56 | Not priceable � composition unknown
+RMAirSeT IIQ 24kV IEC | ETO_HU1100 | Duna Smart Power Systems | Copper /ton | Copper | 0.052 | 28.45923566878981 | D01;S07;L08 | S01
+RMAirSeT IIQ 24kV IEC | ETO_HU1100 | Duna Smart Power Systems | Epoxy Resin EU | Plastic | 0.03 | 16.418789808917197 | S11 | S13
+RMAirSeT IIQ 24kV IEC | ETO_HU1100 | Duna Smart Power Systems | PE Polyethylene EU | Plastic | 0.003 | 1.6418789808917198 | S11 | S13
+RMAirSeT IIQ 24kV IEC | ETO_HU1100 | Duna Smart Power Systems | PVC Polyvinyl Chloride EU | Plastic | 0.001 | 0.5472929936305733 | S11 | S13
+RMAirSeT IIQ 24kV IEC | ETO_HU1100 | Duna Smart Power Systems | PP Polypropylene EU | Plastic | 0.001 | 0.5472929936305733 | S11 | S13
+RM6_NE_IQI_433520 | ETO_FR0900 | SFCME | Carbon Steel EU (CR coil) | Carbon steel | 0.466 | 144.46 | L01;S09 | S04;S12
+RM6_NE_IQI_433520 | ETO_FR0900 | SFCME | Stainless Steel EU 304L | Stainless steel | 0.18 | 55.8 | L02;S09 | S03
+RM6_NE_IQI_433520 | ETO_FR0900 | SFCME | Copper /ton | Copper | 0.125 | 38.75 | D01;S07;L08 | S01
+RM6_NE_IQI_433520 | ETO_FR0900 | SFCME | HDG Germany (Galvanised Steel) | Galvanised steel | 0.068 | 21.080000000000002 | L03;S10 | S04;S05;S12
+RM6_NE_IQI_433520 | ETO_FR0900 | SFCME | PET Polyethylene Terephthalate EU | Plastic | 0.018 | 5.579999999999999 | L05;S11 | S13
+RM6_NE_IQI_433520 | ETO_FR0900 | SFCME | Aluminium /ton | Aluminium | 0.016 | 4.96 | D02;S08;L07 | S02
+RM6_NE_IQI_433520 | ETO_FR0900 | SFCME | Epoxy Resin EU | Plastic | 0.072 | 22.319999999999997 | S11 | S13 | Existing workbook plastic-family series mapping
+RM6_NE_IQI_433520 | ETO_FR0900 | SFCME | Brass | Brass | 0.011 | 3.4099999999999997 | Series mapping not supplied in screenshot
+RM6_NE_IQI_433520 | ETO_FR0900 | SFCME | PP Polypropylene EU | Plastic | 0.014 | 4.34 | S11 | S13 | Existing workbook plastic-family series mapping
+RM6_NE_IQI_433520 | ETO_FR0900 | SFCME | Not categorized ETP EU | Engineering plastic | 0.012 | 3.72 | L06;S11 | S13 | ETP = engineering thermoplastics, grade unknown
+RM6_NE_IQI_433520 | ETO_FR0900 | SFCME | Unidentified remainder (screenshot cropped) | To confirm | 0.018000000000000016 | 5.580000000000005 | Derived remainder; material labels below screenshot edge unavailable
+Total labelled mass � RMAirSeT (kg) | 546.0144904458598
+Total visible labelled mass � RM6 (kg) | 304.41999999999996
+Implied total mass � RMAirSeT (kg) = mass / share | 547.2929936305733
+Source total mass � SFCME / RM6 (kg) | 310 | Screenshot: ETO_FR0900 - SFCME, RM6_NE_IQI_433520; TotalWeight 310.0 kg
+Total accounted mass � SFCME / RM6 (kg) | 309.99999999999994
+
+WORKBOOK RMU_IQI_EU_Price_Benchmark_2017-2026_Synthetic (1).xlsx [('ML_Trend', 64, 7), ('Chart_Data', 13, 22)]
+
+WORKBOOK Epoxy for student.xlsx [('Feuil1', 107, 7)]
