@@ -69,6 +69,10 @@ The decision app uses Ensemble + futures for 3-month quarter-average forecasts a
 
 Keep all Schneider workbooks and generated outputs local. The map uses public boundaries from [Natural Earth via World Atlas](https://github.com/topojson/world-atlas) and [PublicaMundi](https://github.com/PublicaMundi/MappingAPI/blob/master/data/geojson/us-states.json).
 
+### Decision web app
+
+On the `web-app` branch, run `.venv/bin/python web-v2/serve.py` to open the decision desk with your existing local outputs. See the [web app setup and input paths](web-v2/README.md).
+
 ### 3. Refresh the public data (optional)
 The data in `external/` runs to Oct/Nov 2026. To update it:
 ```bash
