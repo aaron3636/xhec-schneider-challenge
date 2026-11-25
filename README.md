@@ -2,6 +2,68 @@
 
 **Goal:** find out which models and which data really improve 3/6/9-month raw-material price forecasts over the naive "price stays where it is" benchmark, and be honest about what is luck.
 
+## One-command submission
+
+From the repository root, with Python **3.12 or 3.13** installed (Windows x64 or
+macOS with native Apple Silicon Python):
+
+```bash
+python main.py --mode submission
+```
+
+On macOS, use `python3 main.py --mode submission` if the executable is named
+`python3`. No environment activation or shell-specific setup command is needed.
+The launcher creates `.venv-submission/`, installs the pinned CPU pipeline
+dependencies from `requirements-submission.txt`, and runs these steps in order:
+
+1. Check the six challenge workbooks, plant-power CSV, and seven bundled public
+   snapshots before installing anything. By default the challenge files live in
+   the parent `Data/` folder shown below. Use `--data-dir "/path/to/Data"` to
+   select another location.
+2. Run `run_backtest.py --rerun all`: ingest data, build lagged features, fit the
+   statistical/Ridge/gradient-boosting models at the walk-forward training
+   windows, run the pretrained Chronos variants, generate all backtest/live
+   forecasts, evaluate against naive, and select models on validation.
+3. Run `margin.py`: calculate total manufacturing costs for both products,
+   including packaging, process, labour and overhead, and their forecast bounds.
+4. Generate and validate `outputs/team_03_forecast_<YYYYMM>.csv` with the exact
+   submission header, six EU material proxies and two BOM indices at 3/6/9 months.
+   Each row uses its latest available forecast origin. The filename uses the
+   latest origin month across the rows. Plastics and BOM indices use origin=100.
+   BOM P10/P90 use the team's approved approximation from jointly aggregated
+   material bounds.
+
+All market data is loaded from local snapshots. The launcher never invokes
+`fetch_equities.py`, `fetch_futures.py`, or `fetch_external.py` as refresh jobs,
+and it disables missing-data downloads in the cost loader. The saved equities
+snapshot is used without an API key. Internet access is needed to install
+packages and download the pinned public Chronos-2 weights on the first run.
+
+`requirements-submission.txt` excludes Streamlit, plotting, and data-refresh
+packages because the submission command does not use them. Direct dependencies
+and the Chronos model revision are pinned. The run fixes the random seed and
+records installed package versions, input/code/output SHA-256 hashes, settings,
+and stage timings in `outputs/submission_run.json`. Floating-point results can
+still differ across operating systems or hardware. The launcher uses standard
+Python subprocess/venv APIs and selects Windows or POSIX paths automatically.
+The pinned modern PyTorch stack does not supply Intel macOS wheels; on an Apple
+Silicon Mac, use native arm64 Python rather than an Intel interpreter under
+Rosetta. See [PyTorch's macOS x86 support announcement](https://dev-discuss.pytorch.org/t/pytorch-macos-x86-builds-deprecation-starting-january-2024/1690).
+
+Useful optional commands:
+
+```bash
+python main.py --mode submission --check-inputs
+python main.py --mode submission --outputs-dir outputs/fresh_submission
+python main.py --mode submission --skip-setup --reuse-cache
+```
+
+The last command is for an already installed environment and explicitly reuses
+model prediction caches; the default command always recomputes every model group.
+Existing outputs are regenerated, and a failed stage stops the pipeline before
+the next stage. Full retraining is compute-intensive; cached predictions are
+not required for the default command.
+
 ## Setup on a new machine
 
 ### What is in this repository, and what is not
@@ -9,7 +71,7 @@
 |---|---|---|
 | Code | yes | |
 | **Public data** in `external/`: FRED, Eurostat, OECD, NY Fed, CFTC positioning, risk indices, SHFE/CZCE futures curves, producers' share prices, French inflation | **yes** (ready to use) | `fetch_external.py`, `fetch_futures.py`, `fetch_equities.py`, `margin.py`. Not included: the CFTC zip files (45 MB), re-downloaded by `fetch_external.py` |
-| **Schneider / challenge data** (5 Excel files, below) | **no, keep local** | the challenge's `Data/` folder |
+| **Schneider / challenge data** (6 Excel files, below) | **no, keep local** | the challenge's `Data/` folder |
 | Results in `outputs/` | no (they contain the licensed CRU prices) | re-created by `run_backtest.py` and `margin.py` |
 | Alpha Vantage API key | no | only needed to refresh the share prices |
 
@@ -24,9 +86,11 @@ Data/                                                         (local only, never
 │                                                             cost workbook (BOM, rates)        -> margin.py
 ├── RMU_IQI_EU_Price_Benchmark_2017-2026_Synthetic (1).xlsx   list prices (P50)                 -> margin.py
 ├── Epoxy for student.xlsx                                    epoxy resin prices                -> margin.py
+├── RM_Prices_XHEC_Challenge_v1.xlsx                           corrected dual-product BOM         -> margin.py
+├── data/energy_prices_monthly_wide.csv                        French / Hungarian plant power     -> margin.py
 └── benchmark/                                                this repository
 ```
-The file names must match exactly. The price benchmark must be the **"(1)"** version; the first version is password-protected and cannot be read. (`v1_archive/` also needs the course's `data/` folder; the current pipeline does not.)
+The file names must match exactly. The price benchmark must be the **"(1)"** version; the first version is password-protected and cannot be read. The current submission pipeline needs the plant-power CSV listed above; `v1_archive/` additionally uses the course's original raw-material CSV tables.
 
 ### 2. Install and run
 Python 3.11–3.13 (developed on 3.13, macOS). Internet is needed for the first backtest run (the Chronos-2 model, a few hundred MB, is downloaded from Hugging Face).

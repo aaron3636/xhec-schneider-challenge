@@ -13,6 +13,7 @@ Every source is public and free; no API key or personal data is sent.
 from __future__ import annotations
 
 import io
+import os
 import subprocess
 import sys
 import zipfile
@@ -66,6 +67,8 @@ def download(url: str, name: str) -> Path:
     path = RAW / name
     if path.exists() and not REFRESH:
         return path
+    if os.environ.get("SCHNEIDER_OFFLINE_DATA") == "1":
+        raise FileNotFoundError(f"Required snapshot missing: {path}. Data downloads are disabled.")
     # curl rather than urllib: FRED stalls on Python's default HTTP client
     subprocess.run(["curl", "-sSfL", "--max-time", "300", "--retry", "2", "-o", str(path), url], check=True)
     print(f"  downloaded {name} ({path.stat().st_size / 1e3:,.0f} kB)")
