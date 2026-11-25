@@ -24,6 +24,14 @@ git switch --track origin/web-app  # first checkout only
 
 On either platform, if you already have a local `web-app` branch, use `git switch web-app` and `git pull --ff-only` after fetching. If your Python environment has another name, use its Python executable.
 
+With the project environment already activated, this one command runs the app and opens it in the default browser on Windows, macOS, or desktop Linux:
+
+```text
+python web-v2/serve.py --open
+```
+
+Keep the terminal open while using the app. The command uses the existing model outputs and dependencies. On a headless machine, omit `--open` and use the printed URL.
+
 Open <http://127.0.0.1:8512/>. Add `--port 8513` if port 8512 is in use. The launcher finds the repository’s `outputs/` automatically. It uses the same forecast and cost adapter as the decision Streamlit app and prepares all 12 combinations without retraining. If the Parquet files were generated with PyArrow 26.0.1 and an older reader reports a histogram error, install the writer version in your environment:
 
 ```bash

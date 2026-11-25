@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import sys
 from tempfile import TemporaryDirectory
+import webbrowser
 from zipfile import BadZipFile, ZipFile
 
 WEB = Path(__file__).resolve().parent
@@ -110,6 +111,7 @@ def main():
     parser.add_argument("--outputs", type=Path, help="Defaults to outputs/ in the team checkout")
     parser.add_argument("--data-dir", type=Path, help="Defaults to the parent of the team checkout")
     parser.add_argument("--port", type=int, default=8512)
+    parser.add_argument("--open", action="store_true", help="Open the ready app in your default browser")
     args = parser.parse_args()
     repo = args.repo.expanduser().resolve() if args.repo else WEB.parent
     output_source = args.outputs or Path(os.environ.get("SCHNEIDER_OUTPUT_DIR", repo / "outputs"))
@@ -138,7 +140,15 @@ def main():
             print(f"Outputs: {output_source.expanduser().resolve()}", flush=True)
             print(f"Cost inputs: {data_source.expanduser().resolve()}", flush=True)
             print(f"Version 2 · {len(bundle['cases'])} scenarios · {bundle['electricitySource']}", flush=True)
-            print(f"http://127.0.0.1:{server.server_port}/", flush=True)
+            url = f"http://127.0.0.1:{server.server_port}/"
+            print(url, flush=True)
+            if args.open:
+                try:
+                    opened = webbrowser.open(url, new=2)
+                except (OSError, webbrowser.Error):
+                    opened = False
+                if not opened:
+                    print("Open the URL above in your browser.", flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
