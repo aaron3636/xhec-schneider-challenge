@@ -1,0 +1,13 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+target-version = "py311"
+extend-exclude = ["v1_archive"]
+
+[tool.ruff.lint]
+# Start with syntax errors, invalid control flow, and undefined names.
+# The existing application has not yet adopted Ruff's full style rules.
+select = ["E9", "F63", "F7", "F82"]
