@@ -26,6 +26,7 @@ external/raw/cot_*.zip
 !external/**/*.csv
 !external/**/*.xls
 !external/**/*.xlsx
+deliverables/*
 
 # OS / editor
 .DS_Store
