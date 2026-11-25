@@ -131,10 +131,10 @@ def main():
         for name in ("app.js", "controls.js", "workflow.js", "style.css", "market-map.svg", "market-map-outside.svg"):
             shutil.copy2(WEB / name, site / name)
         shutil.copytree(WEB / "fonts", site / "fonts")
-        html = (WEB / "index.html").read_text()
+        html = (WEB / "index.html").read_text(encoding="utf-8")
         (site / "index.html").write_text(html.replace('<script defer src="controls.js">',
-            '<script defer src="received-model.js"></script><script defer src="controls.js">', 1))
-        (site / "received-model.js").write_text(f"window.receivedModel = {payload};\n")
+            '<script defer src="received-model.js"></script><script defer src="controls.js">', 1), encoding="utf-8")
+        (site / "received-model.js").write_text(f"window.receivedModel = {payload};\n", encoding="utf-8")
         handler = partial(SimpleHTTPRequestHandler, directory=str(site))
         with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
             print(f"Outputs: {output_source.expanduser().resolve()}", flush=True)

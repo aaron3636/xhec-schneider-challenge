@@ -4,33 +4,15 @@
 
 Use the same Python environment that generated the Parquet files. From the existing team checkout:
 
-### macOS / Linux
+### One command after generating the model outputs
 
-```bash
-git fetch origin web-app
-git switch --track origin/web-app  # first checkout only
-.venv/bin/python -m pip install -r streamlit_app/requirements.txt
-.venv/bin/python web-v2/serve.py
-```
-
-### Windows (PowerShell)
-
-```powershell
-git fetch origin web-app
-git switch --track origin/web-app  # first checkout only
-.\.venv\Scripts\python.exe -m pip install -r streamlit_app/requirements.txt
-.\.venv\Scripts\python.exe web-v2/serve.py
-```
-
-On either platform, if you already have a local `web-app` branch, use `git switch web-app` and `git pull --ff-only` after fetching. If your Python environment has another name, use its Python executable.
-
-With the project environment already activated, this one command runs the app and opens it in the default browser on Windows, macOS, or desktop Linux:
+Run this from the repository root on Windows PowerShell, macOS or desktop Linux:
 
 ```text
-python web-v2/serve.py --open
+python main.py --mode web
 ```
 
-Keep the terminal open while using the app. The command uses the existing model outputs and dependencies. On a headless machine, omit `--open` and use the printed URL.
+Use `python3` if that is the installed command. The launcher reuses `.venv-submission/` when it exists and opens your default browser after loading the local outputs. Otherwise it uses the current Python environment with the required packages already installed. Keep the terminal open while using the app. Use `--no-browser` for a headless environment and `--skip-setup` to use the current Python environment explicitly. To use another directory, pass `--outputs-dir` or `--data-dir`.
 
 Open <http://127.0.0.1:8512/>. Add `--port 8513` if port 8512 is in use. The launcher finds the repository’s `outputs/` automatically. It uses the same forecast and cost adapter as the decision Streamlit app and prepares all 12 combinations without retraining. If the Parquet files were generated with PyArrow 26.0.1 and an older reader reports a histogram error, install the writer version in your environment:
 

@@ -135,7 +135,13 @@ Keep all Schneider workbooks and generated outputs local. The map uses public bo
 
 ### Decision web app
 
-On the `web-app` branch, run `.venv/bin/python web-v2/serve.py` to open the decision desk with your existing local outputs. See the [web app setup and input paths](web-v2/README.md).
+After the submission run has generated local outputs, open the decision desk with:
+
+```bash
+python main.py --mode web
+```
+
+On macOS or Linux, use `python3` if that is the installed command. The launcher reuses `.venv-submission/` when available. See the [web app setup and input paths](web-v2/README.md).
 
 ### 3. Refresh the public data (optional)
 The data in `external/` runs to Oct/Nov 2026. To update it:
