@@ -4,6 +4,7 @@
 
 # Python environment & caches
 .venv/
+.venv-submission/
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -14,17 +15,19 @@ __pycache__/
 #   this folder, in the challenge's Data/ folder, and is never committed.
 # - outputs/ contains licensed CRU steel prices (panel, backtest): never commit. Re-create with run_backtest.py.
 # - Public data in external/ IS committed, except the large CFTC zip files (re-downloaded by fetch_external.py).
-outputs/
+outputs/*
 v1_archive/outputs/
 external/raw/cot_*.zip
 *.parquet
 *.xlsx
 *.xls
 *.csv
+!outputs/team_03_forecast_202609.csv
 *.zip
 !external/**/*.csv
 !external/**/*.xls
 !external/**/*.xlsx
+deliverables/*
 
 # OS / editor
 .DS_Store

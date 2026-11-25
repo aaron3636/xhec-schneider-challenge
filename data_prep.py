@@ -13,6 +13,7 @@ Nothing is interpolated: missing months stay NaN; models deal with them.
 from __future__ import annotations
 
 import datetime as dt
+import os
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +21,7 @@ import openpyxl
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-DATA_DIR = HERE.parent  # .../Data
+DATA_DIR = Path(os.environ.get("SCHNEIDER_DATA_DIR", HERE.parent)).resolve()
 
 TARGETS = {
     "copper_eur":    {"label": "Copper (LME, EUR/t)",                "unit": "EUR/t", "source": "IMF via FRED / FX", "bom": "RM6 busbars & contacts (12.5% of mass)"},
