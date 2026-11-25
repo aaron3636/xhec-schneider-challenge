@@ -40,6 +40,7 @@ GBM_PARAMS = dict(max_iter=300, learning_rate=0.03, max_leaf_nodes=15, min_sampl
                   l2_regularization=1.0, random_state=0)
 GBM_REFIT_EVERY = 3  # months
 CHRONOS_MODEL = "amazon/chronos-2"
+CHRONOS_REVISION = "29ec3766d36d6f73f0696f85560a422f50e8498c"
 
 
 def _rows(target, origins, h, kind, model, pred, lo=None, hi=None) -> pd.DataFrame:
@@ -213,7 +214,9 @@ def chronos(panel: pd.DataFrame, origins: dict, with_drivers: bool, cols: list[s
 
     global _PIPE
     if _PIPE is None:
-        _PIPE = Chronos2Pipeline.from_pretrained(CHRONOS_MODEL, device_map="cpu")
+        _PIPE = Chronos2Pipeline.from_pretrained(
+            CHRONOS_MODEL, revision=CHRONOS_REVISION, device_map="cpu",
+        )
     pipe = _PIPE
     df = _histories(panel, origins, (cols or CORE_DRIVERS) if with_drivers else None)
     df = df.rename(columns={"unique_id": "item_id", "ds": "timestamp", "y": "target"})

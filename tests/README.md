@@ -32,9 +32,15 @@ the scientific dependencies use bounded ranges rather than a full lockfile.
 - Scoring on matching naive/model forecasts, price-space percentage error, skill,
   direction, and interval coverage.
 - Diebold-Mariano safeguards for too few observations or identical losses.
+- Submission launcher preflight, Windows/macOS venv paths, isolated dependency
+  setup/relaunch, fresh-versus-cached training policy, stage order, offline data
+  enforcement, failure propagation, and provenance manifest generation.
 
-These are unit tests of feature engineering and evaluation. They do not validate
-model accuracy, workbook ingestion, the UI, or the entire training pipeline.
+These are unit tests of feature engineering, evaluation, and pipeline control.
+They do not validate model accuracy, workbook ingestion, the UI, or the entire
+training pipeline. The submission-platform CI jobs additionally install and
+import the pinned training stack on Windows and Apple Silicon macOS, without
+accessing licensed data or running full training.
 
 ## Enable GitHub Actions
 

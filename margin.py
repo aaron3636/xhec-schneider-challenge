@@ -37,6 +37,7 @@ Products (from RM_Prices_XHEC_Challenge_v1.xlsx, sheet "BOM_Materials"):
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -47,8 +48,8 @@ import pandas as pd
 from fetch_external import RAW, download
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "outputs"
-DATA_DIR = HERE.parent
+OUT = Path(os.environ.get("SCHNEIDER_OUTPUT_DIR", HERE / "outputs")).resolve()
+DATA_DIR = Path(os.environ.get("SCHNEIDER_DATA_DIR", HERE.parent)).resolve()
 BOM_V1_XLSX = DATA_DIR / "RM_Prices_XHEC_Challenge_v1.xlsx"
 COST_XLSX = DATA_DIR / ("benchmark-modules-fonctionnels-rm6-ne-iqi-3-fonctions-400a-appareillage-"
                         "isolement-et-coupure-dans-le-gaz-sf6.xlsx")

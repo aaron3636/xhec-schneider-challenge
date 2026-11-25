@@ -1,0 +1,14 @@
+# CPU submission pipeline, pinned to the versions installed in the development environment.
+# Python 3.12 or 3.13. UI and data-refresh dependencies are intentionally excluded.
+numpy==2.5.5
+pandas==2.3.3
+scipy==1.18.1
+scikit-learn==1.9.1
+openpyxl==3.1.5
+pyarrow==26.0.1
+statsforecast==2.1.1
+chronos-forecasting==2.3.2
+torch==2.15.0
+transformers==5.23.0
+accelerate==1.16.0
+huggingface-hub==2.4.0

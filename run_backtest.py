@@ -11,6 +11,8 @@ was not yet known (origin + h > t) are excluded. The latest origin = the live fo
 """
 from __future__ import annotations
 
+import os
+import random
 import sys
 import time
 from pathlib import Path
@@ -24,7 +26,7 @@ from evaluate import TEST_LABEL, assign_sets, score, select_on_validation, test_
 from features import HORIZONS, TARGET_TYPES, make_features, make_target, origin_ok
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "outputs"
+OUT = Path(os.environ.get("SCHNEIDER_OUTPUT_DIR", HERE / "outputs")).resolve()
 CACHE = OUT / "cache"
 BACKTEST_START = "2015-01-01"
 
@@ -49,6 +51,12 @@ def actuals(panel: pd.DataFrame, origins: dict) -> pd.DataFrame:
 
 
 def main():
+    seed = int(os.environ.get("SCHNEIDER_SEED", "0"))
+    random.seed(seed)
+    np.random.seed(seed)
+    import torch
+
+    torch.manual_seed(seed)
     rerun = sys.argv[sys.argv.index("--rerun") + 1] if "--rerun" in sys.argv else ""
     CACHE.mkdir(parents=True, exist_ok=True)
     panel = build_panel()

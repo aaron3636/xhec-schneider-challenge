@@ -4,6 +4,7 @@
 
 # Python environment & caches
 .venv/
+.venv-submission/
 __pycache__/
 *.pyc
 .pytest_cache/
