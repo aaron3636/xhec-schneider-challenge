@@ -1,4 +1,4 @@
-"""One-command submission pipeline: python main.py --mode submission.
+"""Launch the submission pipeline or the local decision web app.
 
 Uses only the standard library until dependencies have been installed into a
 dedicated virtual environment. Data snapshots remain local; only Python packages
@@ -164,13 +164,34 @@ def run_submission(args: argparse.Namespace, inputs: list[Path]) -> Path:
     return output
 
 
+def run_web(args: argparse.Namespace) -> int:
+    """Reuse the submission environment and serve already-generated outputs."""
+    if args.check_inputs or args.reuse_cache:
+        raise ValueError("--check-inputs and --reuse-cache apply to submission mode.")
+    python = Path(sys.executable)
+    if not args.skip_setup:
+        submission_python = environment_python(HERE / ".venv-submission")
+        if submission_python.is_file():
+            python = submission_python
+    command = [
+        str(python), "-u", str(HERE / "web-v2" / "serve.py"),
+        "--data-dir", str(args.data_dir), "--outputs", str(args.outputs_dir),
+        "--port", str(args.port),
+    ]
+    if not args.no_browser:
+        command.append("--open")
+    return subprocess.run(command, cwd=HERE, env=pipeline_environment(args)).returncode
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("submission",), required=True)
+    parser.add_argument("--mode", choices=("submission", "web"), required=True)
     parser.add_argument("--data-dir", type=Path,
                         default=Path(os.environ.get("SCHNEIDER_DATA_DIR", HERE.parent)))
     parser.add_argument("--outputs-dir", type=Path,
                         default=Path(os.environ.get("SCHNEIDER_OUTPUT_DIR", HERE / "outputs")))
+    parser.add_argument("--port", type=int, default=8512, help="Local web app port")
+    parser.add_argument("--no-browser", action="store_true", help="Print the web URL without opening a browser")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--reuse-cache", action="store_true",
                         help="Explicitly reuse existing model caches instead of retraining all groups")
@@ -182,6 +203,8 @@ def main(argv: list[str] | None = None) -> int:
     args.data_dir = args.data_dir.resolve()
     args.outputs_dir = args.outputs_dir.resolve()
     try:
+        if args.mode == "web":
+            return run_web(args)
         if not (3, 12) <= sys.version_info[:2] <= (3, 13):
             raise ValueError("The pinned submission stack requires Python 3.12 or 3.13.")
         if sys.platform == "darwin" and platform.machine().lower() != "arm64":
@@ -201,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
         run_submission(args, inputs)
         return 0
     except (ValueError, OSError, subprocess.CalledProcessError, ImportError) as exc:
-        print(f"Submission pipeline failed: {exc}", file=sys.stderr)
+        print(f"{args.mode.capitalize()} command failed: {exc}", file=sys.stderr)
         return 1
 
 
