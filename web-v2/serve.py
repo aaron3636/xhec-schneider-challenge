@@ -12,7 +12,8 @@ import webbrowser
 from zipfile import BadZipFile, ZipFile
 
 WEB = Path(__file__).resolve().parent
-REQUIRED = ("forecasts.parquet", "panel.parquet", "margin_lines.parquet", "margin_meta.json")
+REQUIRED = ("forecasts.parquet", "selected_models.parquet", "panel.parquet",
+            "margin_lines.parquet", "margin_meta.json")
 PRODUCTS = ["RM6_NE_IQI_433520", "RMAirSeT IIQ 24kV IEC"]
 DRIVERS = {
     "copper_eur": "Copper", "steel_cr_de": "Carbon steel", "stainless_304": "Stainless steel",
@@ -60,9 +61,10 @@ def model_bundle(repo, out, inputs):
         raise ValueError("Point --repo at the Streamlit app branch checkout.")
     sys.path[:0] = [str(adapter), str(repo)]
     os.environ["SCHNEIDER_DATA_DIR"] = str(inputs)
-    from forecasts import forecast_model, load_decisions
+    from forecasts import load_decisions, load_model_selection
 
-    _, forecasts, costs, lines = load_decisions(str(out))
+    selection = load_model_selection(out)
+    _, forecasts, costs, lines = load_decisions(str(out), model_selection=selection)
     exposure = lines.groupby(["product", "series"]).base_eur.sum()
     bundle = {
         "exposures": [[float(exposure.get((p, t), 0)) for p in PRODUCTS] for t in TARGETS],
@@ -70,7 +72,7 @@ def model_bundle(repo, out, inputs):
         "cases": {},
     }
     for (kind, horizon, growth), section in costs.groupby(["kind", "horizon", "growth"]):
-        model = forecast_model(kind, horizon)
+        model = selection[(kind, horizon)]
         forecast = forecasts.query("kind == @kind and horizon == @horizon").set_index("target").loc[TARGETS]
         central = section.query("scenario == 'Central' and model == @model").set_index("product").loc[PRODUCTS]
         impacts = {}
