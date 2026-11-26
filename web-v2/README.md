@@ -36,6 +36,8 @@ Open <http://127.0.0.1:8512/>. Add `--port 8513` if port 8512 is in use. The lau
 
 The launcher prints the resolved input locations and electricity mode. If it finds no plant CSV, the cost engine uses the EU energy PPI proxy. To make Streamlit use the same power source, place the CSV in `data/` under the same local input directory. Streamlit currently expects the unpacked file.
 
+The web app reads the six validated model choices from `selected_models.parquet` in the same output bundle as `forecasts.parquet`. Restart the launcher after regenerating outputs to use the new selections.
+
 For a different layout, set `SCHNEIDER_OUTPUT_DIR` or `SCHNEIDER_DATA_DIR`, or pass `--outputs` (directory or ZIP) and `--data-dir`. The launcher serves a temporary export on loopback. Keep all input workbooks, Parquet files and the generated browser payload local.
 
 Run the local launcher to supply the model outputs. The map uses public boundaries from [Natural Earth via World Atlas](https://github.com/topojson/world-atlas) and [PublicaMundi](https://github.com/PublicaMundi/MappingAPI/blob/master/data/geojson/us-states.json).

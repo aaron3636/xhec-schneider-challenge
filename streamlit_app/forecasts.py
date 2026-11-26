@@ -15,7 +15,22 @@ def forecast_model(kind, months):
     return "Ensemble + futures" if kind == "quarter" and months == 3 else "Chronos-2 + EU producers"
 
 
-def load_decisions(output_dir: str):
+def load_model_selection(output_dir):
+    selected = pd.read_parquet(Path(output_dir) / "selected_models.parquet")
+    columns = ["kind", "horizon", "Selected model"]
+    if not set(columns).issubset(selected.columns):
+        raise ValueError("selected_models.parquet must contain kind, horizon and Selected model.")
+    selected = selected[columns]
+    expected = {(kind, months) for kind in ("month", "quarter") for months in (3, 6, 9)}
+    keys = set(zip(selected["kind"], selected["horizon"]))
+    names = selected["Selected model"]
+    if (keys != expected or len(selected) != len(expected)
+            or not names.map(lambda name: isinstance(name, str) and bool(name.strip()) and name != "Naive").all()):
+        raise ValueError("selected_models.parquet must specify one forecast model for each of the six kind/horizon pairs.")
+    return selected.set_index(["kind", "horizon"])["Selected model"].to_dict()
+
+
+def load_decisions(output_dir: str, *, model_selection=None):
     out = Path(output_dir).expanduser().resolve()
     meta = json.loads((out / "margin_meta.json").read_text())
     panel = pd.read_parquet(out / "panel.parquet")
@@ -33,7 +48,8 @@ def load_decisions(output_dir: str):
     required = set(margin.MARKET_SERIES)
     for kind in ("month", "quarter"):
         for months in (3, 6, 9):
-            model = forecast_model(kind, months)
+            model = (forecast_model(kind, months) if model_selection is None
+                     else model_selection[(kind, months)])
             latest = forecasts.query(
                 "kind == @kind and horizon == @months and model == @model"
             ).sort_values("origin").drop_duplicates("target", keep="last")
